@@ -44,6 +44,9 @@ export function PatientsRoute() {
 export function PatientImportRoute() {
   return <StyledPage styles={`${dashboardStyles}\n${patientsStyles}\n${patientImportStyles}`}><PatientImportPage /></StyledPage>;
 }
+export function TaskDetailRoute() {
+  return <StyledPage styles={dashboardStyles}><TaskDetailPage /></StyledPage>;
+}
 export function NewFollowUpRoute() {
   return <StyledPage styles={dashboardStyles}><NewFollowUpPage /></StyledPage>;
 }

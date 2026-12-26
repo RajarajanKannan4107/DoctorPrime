@@ -217,7 +217,7 @@ export default function DashboardPage() {
 
   function openTask(taskId) {
     if (!tasks.some((task) => task.id === taskId)) return;
-    setActiveTaskId(taskId);
+    navigate(`/followups/${taskId}`);
   }
 
   function openPatient(patientId) {

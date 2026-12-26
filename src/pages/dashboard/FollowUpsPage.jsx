@@ -4,12 +4,12 @@ import logoUrl from "../../assets/doctorprime-logo.png";
 import { loadTasks, saveTasks } from "../../services/taskStore.js";
 
 const patients = [
-  { id: "asha",  name: "Asha Verma",    age: 54, risk: "high",   condition: "Long-term care",   tone: "tone-rose" },
-  { id: "ravi",  name: "Ravi Patel",    age: 61, risk: "high",   condition: "Long-term care",   tone: "tone-blue" },
-  { id: "meena", name: "Meena Rao",     age: 47, risk: "normal", condition: "Routine follow-up", tone: "" },
-  { id: "john",  name: "John D'Souza",  age: 58, risk: "normal", condition: "Long-term care",   tone: "tone-gold" },
-  { id: "kavya", name: "Kavya Shah",    age: 43, risk: "high",   condition: "Long-term care",   tone: "tone-rose" },
-  { id: "dev",   name: "Dev Menon",     age: 66, risk: "normal", condition: "Routine follow-up", tone: "tone-blue" },
+  { id: "asha",  name: "Asha Verma",   age: 54, risk: "high",   condition: "Long-term care",    tone: "tone-rose" },
+  { id: "ravi",  name: "Ravi Patel",   age: 61, risk: "high",   condition: "Long-term care",    tone: "tone-blue" },
+  { id: "meena", name: "Meena Rao",    age: 47, risk: "normal", condition: "Routine follow-up", tone: "" },
+  { id: "john",  name: "John D'Souza", age: 58, risk: "normal", condition: "Long-term care",    tone: "tone-gold" },
+  { id: "kavya", name: "Kavya Shah",   age: 43, risk: "high",   condition: "Long-term care",    tone: "tone-rose" },
+  { id: "dev",   name: "Dev Menon",    age: 66, risk: "normal", condition: "Routine follow-up", tone: "tone-blue" },
 ];
 const patientById = new Map(patients.map((p) => [p.id, p]));
 
@@ -27,13 +27,13 @@ const filterLabels = {
 
 function isOpen(task) { return !resolvedOutcomes.has(task.status); }
 function taskRisk(task) { return task.risk || patientById.get(task.patientId)?.risk || "normal"; }
-
-function displayDate(dateString) {
-  const [y, m, d] = dateString.split("-").map(Number);
+function initials(name) { return name.split(/\s+/).slice(0, 2).map((p) => p[0]).join("").toUpperCase(); }
+function displayDate(ds) {
+  const [y, m, d] = ds.split("-").map(Number);
   return new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short" }).format(new Date(y, m - 1, d, 12));
 }
-function overdueLabel(dateString) {
-  const [y, m, d] = dateString.split("-").map(Number);
+function overdueLabel(ds) {
+  const [y, m, d] = ds.split("-").map(Number);
   const due = new Date(y, m - 1, d, 12);
   const now = new Date(); now.setHours(12, 0, 0, 0);
   const days = Math.floor((now - due) / 86400000);
@@ -41,7 +41,6 @@ function overdueLabel(dateString) {
   if (days === 0) return "Due today";
   return `${days}d overdue`;
 }
-function initials(name) { return name.split(/\s+/).slice(0, 2).map((p) => p[0]).join("").toUpperCase(); }
 
 function PatientAvatar({ patient }) {
   return <span className={`patient-avatar ${patient.tone}`}>{initials(patient.name)}</span>;
@@ -68,11 +67,8 @@ export default function FollowUpsPage() {
   const [tasks, setTasks] = useState(loadTasks);
   const [filter, setFilter] = useState("open");
   const [search, setSearch] = useState("");
-  const [activeTaskId, setActiveTaskId] = useState(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
-  const [toast, setToast] = useState(null);
-  const taskDialogRef = useRef(null);
   const notifRef = useRef(null);
 
   const openTasks = useMemo(() => tasks.filter(isOpen), [tasks]);
@@ -93,23 +89,12 @@ export default function FollowUpsPage() {
     });
   }, [filter, openTasks, search, tasks]);
 
-  const currentTask = tasks.find((t) => t.id === activeTaskId);
-  const currentPatient = currentTask ? patientById.get(currentTask.patientId) : null;
-
-  useEffect(() => { saveTasks(tasks); }, [tasks]);
-
+  // Re-sync on focus (after returning from task detail)
   useEffect(() => {
-    const dialog = taskDialogRef.current;
-    if (!dialog) return;
-    if (activeTaskId && !dialog.open) dialog.showModal();
-    if (!activeTaskId && dialog.open) dialog.close();
-  }, [activeTaskId]);
-
-  useEffect(() => {
-    if (!toast) return;
-    const t = setTimeout(() => setToast(null), 2800);
-    return () => clearTimeout(t);
-  }, [toast]);
+    function onFocus() { setTasks(loadTasks()); }
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, []);
 
   useEffect(() => {
     if (!notifOpen) return;
@@ -117,19 +102,6 @@ export default function FollowUpsPage() {
     document.addEventListener("mousedown", h);
     return () => document.removeEventListener("mousedown", h);
   }, [notifOpen]);
-
-  function handleOutcomeSubmit(e) {
-    e.preventDefault();
-    const fd = new FormData(e.currentTarget);
-    const outcome = String(fd.get("outcome"));
-    const note = String(fd.get("note") || "").trim();
-    if (!outcomeLabels[outcome]) return;
-    const date = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short" }).format(new Date());
-    setTasks((cur) => cur.map((t) => t.id === activeTaskId
-      ? { ...t, status: outcome, outcome, note, events: [...t.events, { date, text: `Outcome recorded: ${outcomeLabels[outcome]}${note ? ` — ${note}` : ""}.`, open: false }] }
-      : t));
-    setToast(`Outcome recorded for ${currentPatient?.name}.`);
-  }
 
   return (
     <div className="app-shell">
@@ -232,7 +204,7 @@ export default function FollowUpsPage() {
                     {visibleTasks.map((task) => {
                       const patient = patientById.get(task.patientId);
                       return (
-                        <tr key={task.id} onClick={() => setActiveTaskId(task.id)}>
+                        <tr key={task.id} onClick={() => navigate(`/followups/${task.id}`)} style={{ cursor: "pointer" }}>
                           <td>
                             <span className="table-patient">
                               <PatientAvatar patient={patient} />
@@ -244,7 +216,11 @@ export default function FollowUpsPage() {
                           <td>{task.reason}</td>
                           <td>{task.owner}</td>
                           <td><StatusBadge status={task.status} /></td>
-                          <td><button className="row-action" type="button" onClick={(e) => { e.stopPropagation(); setActiveTaskId(task.id); }} aria-label={`View ${patient?.name}`}>›</button></td>
+                          <td>
+                            <button className="row-action" type="button"
+                              onClick={(e) => { e.stopPropagation(); navigate(`/followups/${task.id}`); }}
+                              aria-label={`View ${patient?.name}`}>›</button>
+                          </td>
                         </tr>
                       );
                     })}
@@ -258,67 +234,6 @@ export default function FollowUpsPage() {
           <p className="prototype-footnote">All records are fictional demo data.</p>
         </div>
       </main>
-
-      {/* Task detail dialog */}
-      <dialog className="dialog task-dialog" ref={taskDialogRef} aria-labelledby="task-dialog-title"
-        onClose={() => setActiveTaskId(null)}
-        onClick={(e) => { if (e.target === e.currentTarget) setActiveTaskId(null); }}>
-        {currentTask && currentPatient && (
-          <>
-            <div className="task-detail-header">
-              <div className="task-detail-heading">
-                <div className="task-person">
-                  <PatientAvatar patient={currentPatient} />
-                  <div><h2 id="task-dialog-title">{currentPatient.name}</h2><p>{currentPatient.age} years · {currentPatient.condition}</p></div>
-                </div>
-                <button className="dialog-close" type="button" onClick={() => setActiveTaskId(null)} aria-label="Close">×</button>
-              </div>
-              <div className="task-details-grid">
-                <div className="task-detail-item"><span>PRIORITY</span><strong><RiskBadge risk={taskRisk(currentTask)} /></strong></div>
-                <div className="task-detail-item"><span>FOLLOW-UP DATE</span><strong>{displayDate(currentTask.dueDate)}</strong></div>
-                <div className="task-detail-item"><span>OWNER</span><strong>{currentTask.owner}</strong></div>
-                <div className="task-detail-item"><span>STATUS</span><strong><StatusBadge status={currentTask.status} /></strong></div>
-              </div>
-            </div>
-            <div className="task-detail-body">
-              <h3 className="timeline-title">Patient timeline</h3>
-              <ol className="timeline">
-                {currentTask.events.map((item, i) => (
-                  <li className={item.open ? "timeline-open" : ""} key={i}>
-                    <time>{item.date}</time>{item.text}
-                  </li>
-                ))}
-              </ol>
-              {!isOpen(currentTask) ? (
-                <div className="resolved-note">✓ Outcome recorded: <strong>{outcomeLabels[currentTask.status]}</strong>{currentTask.note && <><br />{currentTask.note}</>}.</div>
-              ) : (
-                <>
-                  <h3 className="outcome-title">Record an outcome</h3>
-                  <form className="outcome-form" onSubmit={handleOutcomeSubmit}>
-                    <label className="form-field"><span>What happened?</span>
-                      <select name="outcome" required defaultValue="">
-                        <option value="">Choose an outcome</option>
-                        <option value="confirmed">Confirmed</option>
-                        <option value="rescheduled">Rebooked / rescheduled</option>
-                        <option value="unreachable">Unreachable</option>
-                        <option value="moved">Moved</option>
-                        <option value="opted_out">Opted out</option>
-                        <option value="other">Other</option>
-                      </select>
-                    </label>
-                    <label className="form-field"><span>Staff note (optional)</span>
-                      <textarea name="note" maxLength={240} placeholder="Add a short internal note" />
-                    </label>
-                    <button className="button button-primary" type="submit">Save outcome</button>
-                  </form>
-                </>
-              )}
-            </div>
-          </>
-        )}
-      </dialog>
-
-      {toast && <div className="toast is-visible">{toast}</div>}
     </div>
   );
 }
