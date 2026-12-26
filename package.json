@@ -1,0 +1,23 @@
+{
+  "name": "doctorprime",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.121.0",
+    "papaparse": "^5.7.2",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "react-hook-form": "^7.94.0",
+    "react-hot-toast": "^2.6.1",
+    "react-router-dom": "^7.18.8"
+  },
+  "devDependencies": {
+    "vite": "^6.0.0"
+  }
+}

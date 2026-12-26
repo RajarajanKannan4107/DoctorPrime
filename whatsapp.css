@@ -1,0 +1,259 @@
+.whatsapp-page {
+  background: #f4f8fc;
+  color: #1b334e;
+  font-family: "DM Sans", "Segoe UI", sans-serif;
+  min-height: 100vh;
+  padding: 22px clamp(18px, 5vw, 64px) 48px;
+}
+
+.whatsapp-header {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+  margin: 0 auto;
+  max-width: 1120px;
+  min-height: 48px;
+}
+
+.whatsapp-brand {
+  color: #174f83;
+  font-size: 20px;
+  font-weight: 750;
+  letter-spacing: -.6px;
+  text-decoration: none;
+}
+
+.whatsapp-header nav {
+  align-items: center;
+  display: flex;
+  gap: 22px;
+}
+
+.whatsapp-header nav a,
+.whatsapp-dashboard-link {
+  color: #1768b5;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.whatsapp-header nav a:hover,
+.whatsapp-dashboard-link:hover {
+  text-decoration: underline;
+}
+
+.whatsapp-content {
+  margin: 74px auto 0;
+  max-width: 640px;
+}
+
+.whatsapp-eyebrow {
+  color: #1768b5;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.1px;
+  margin: 0 0 12px;
+}
+
+.whatsapp-content h1 {
+  color: #1b334e;
+  font-size: clamp(30px, 5vw, 42px);
+  letter-spacing: -1.5px;
+  line-height: 1.1;
+  margin: 0;
+}
+
+.whatsapp-intro {
+  color: #61748a;
+  font-size: 15px;
+  line-height: 1.6;
+  margin: 14px 0 28px;
+  max-width: 540px;
+}
+
+.whatsapp-card {
+  background: #fff;
+  border: 1px solid #e0e9f1;
+  border-radius: 14px;
+  box-shadow: 0 12px 34px rgba(31, 63, 91, .07);
+  padding: 26px;
+}
+
+.whatsapp-card-heading {
+  align-items: center;
+  display: flex;
+  gap: 13px;
+  margin-bottom: 25px;
+}
+
+.whatsapp-icon {
+  align-items: center;
+  background: #e8f5ed;
+  border-radius: 12px;
+  color: #258450;
+  display: flex;
+  font-size: 19px;
+  font-weight: 700;
+  height: 44px;
+  justify-content: center;
+  width: 44px;
+}
+
+.whatsapp-card h2 {
+  color: #203b58;
+  font-size: 17px;
+  margin: 0 0 4px;
+}
+
+.whatsapp-card-heading p,
+.whatsapp-note {
+  color: #788a9d;
+  font-size: 12px;
+  line-height: 1.5;
+  margin: 0;
+}
+
+.whatsapp-label {
+  color: #334e69;
+  display: block;
+  font-size: 13px;
+  font-weight: 650;
+  margin-bottom: 8px;
+}
+
+.patient-id-row {
+  display: flex;
+  gap: 10px;
+}
+
+.patient-id-row input {
+  background: #fbfdff;
+  border: 1px solid #d7e2ec;
+  border-radius: 7px;
+  color: #234767;
+  flex: 1;
+  font: inherit;
+  min-width: 0;
+  padding: 0 12px;
+}
+
+.patient-id-row input::placeholder {
+  color: #9aaabc;
+}
+
+.patient-id-row input[aria-invalid="true"] {
+  border-color: #bd5c5c;
+}
+
+.whatsapp-button {
+  border: 0;
+  border-radius: 7px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  min-height: 44px;
+  padding: 0 16px;
+  transition: background .15s ease;
+}
+
+.whatsapp-button-primary {
+  background: #1768b5;
+  color: #fff;
+  margin-top: 14px;
+  width: 100%;
+}
+
+.whatsapp-button-primary:hover {
+  background: #0f4f91;
+}
+
+.whatsapp-button-secondary {
+  background: #eaf3fb;
+  color: #155b9e;
+  white-space: nowrap;
+}
+
+.whatsapp-button-secondary:hover {
+  background: #dcecf9;
+}
+
+.whatsapp-error {
+  color: #ad4141;
+  font-size: 12px;
+  margin: 7px 0 0;
+}
+
+.whatsapp-result {
+  background: #eff7f1;
+  border: 1px solid #d9ecdd;
+  border-radius: 7px;
+  color: #315f3f;
+  font-size: 13px;
+  line-height: 1.5;
+  margin: 14px 0 0;
+  padding: 11px 12px;
+}
+
+.whatsapp-note {
+  border-top: 1px solid #edf1f5;
+  margin-top: 20px;
+  padding-top: 15px;
+}
+
+.whatsapp-disclaimer {
+  background: #fff9ed;
+  border: 1px solid #f2e7ce;
+  border-radius: 9px;
+  color: #765c2d;
+  display: grid;
+  font-size: 12px;
+  gap: 4px;
+  line-height: 1.5;
+  margin-top: 18px;
+  padding: 14px 16px;
+}
+
+.whatsapp-dashboard-link {
+  display: inline-flex;
+  gap: 8px;
+  margin-top: 22px;
+}
+
+.whatsapp-page a:focus-visible,
+.whatsapp-page button:focus-visible,
+.whatsapp-page input:focus-visible {
+  outline: 3px solid rgba(23, 104, 181, .25);
+  outline-offset: 2px;
+}
+
+@media (max-width: 520px) {
+  .whatsapp-page {
+    padding: 14px 18px 32px;
+  }
+
+  .whatsapp-header nav {
+    gap: 12px;
+  }
+
+  .whatsapp-header nav a {
+    font-size: 12px;
+  }
+
+  .whatsapp-content {
+    margin-top: 52px;
+  }
+
+  .whatsapp-card {
+    padding: 20px 17px;
+  }
+
+  .patient-id-row {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .patient-id-row input {
+    min-height: 44px;
+  }
+}
