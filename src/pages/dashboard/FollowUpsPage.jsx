@@ -5,6 +5,7 @@ import { loadTasks, saveTasks } from "../../services/taskStore.js";
 import { loadPatients } from "../../services/patientStore.js";
 import { loadSelectedDoctor } from "../../services/doctorStore.js";
 import DoctorSwitcher from "../../components/DoctorSwitcher.jsx";
+import DoctorAvatar from "../../components/DoctorAvatar.jsx";
 
 const outcomeLabels = {
   unreachable: "Unreachable", callback: "Callback asked", no_reply: "No reply",
@@ -135,8 +136,13 @@ export default function FollowUpsPage() {
             <span className="privacy-icon">✓</span>
             <div><strong>Privacy first</strong><span>Demo data only</span></div>
           </div>
-          <button className="profile-button" type="button" aria-label={`Signed in as ${activeDoctor.name}`}>
-            <span className="profile-avatar">{activeDoctor.initials}</span>
+          <button
+            className="profile-button"
+            type="button"
+            aria-label={`Edit profile for ${activeDoctor.name}`}
+            onClick={() => navigate("/profile", { state: { from: "/followups" } })}
+          >
+            <DoctorAvatar doctor={activeDoctor} className="profile-avatar" />
             <span className="profile-copy"><strong>{activeDoctor.name}</strong><small>{activeDoctor.specialty}</small></span>
             <span className="profile-menu">···</span>
           </button>

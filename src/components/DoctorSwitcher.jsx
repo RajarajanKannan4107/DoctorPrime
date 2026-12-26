@@ -1,7 +1,9 @@
 import React, { useEffect, useRef, useState } from "react";
-import { doctors, loadSelectedDoctor, saveSelectedDoctor } from "../services/doctorStore.js";
+import { loadDoctors, loadSelectedDoctor, saveSelectedDoctor } from "../services/doctorStore.js";
+import DoctorAvatar from "./DoctorAvatar.jsx";
 
 export default function DoctorSwitcher({ onChange }) {
+  const [doctorList, setDoctorList] = useState(loadDoctors);
   const [selected, setSelected] = useState(loadSelectedDoctor);
   const [open, setOpen] = useState(false);
   const containerRef = useRef(null);
@@ -16,7 +18,9 @@ export default function DoctorSwitcher({ onChange }) {
       if (event.key === "Escape") setOpen(false);
     }
     function handleExternalChange(event) {
+      setDoctorList(loadDoctors());
       if (event.detail) setSelected(event.detail);
+      else setSelected(loadSelectedDoctor());
     }
 
     document.addEventListener("mousedown", handleOutsideClick);
@@ -46,7 +50,7 @@ export default function DoctorSwitcher({ onChange }) {
         aria-label={`Active doctor: ${selected.name}. Click to switch doctor.`}
         onClick={() => setOpen((current) => !current)}
       >
-        <span className="clinic-avatar">{selected.initials}</span>
+        <DoctorAvatar doctor={selected} className="clinic-avatar" />
         <span className="workspace-copy">
           <strong>{selected.name}</strong>
           <small>{selected.specialty}</small>
@@ -57,7 +61,7 @@ export default function DoctorSwitcher({ onChange }) {
       {open && (
         <div className="doctor-switcher-menu" role="listbox" aria-label="Choose doctor">
           <p className="doctor-switcher-label">SWITCH DOCTOR</p>
-          {doctors.map((doctor) => {
+          {doctorList.map((doctor) => {
             const isSelected = doctor.id === selected.id;
             return (
               <button
@@ -68,7 +72,7 @@ export default function DoctorSwitcher({ onChange }) {
                 className={`doctor-switcher-option${isSelected ? " is-selected" : ""}`}
                 onClick={() => selectDoctor(doctor)}
               >
-                <span className="doctor-switcher-avatar">{doctor.initials}</span>
+                <DoctorAvatar doctor={doctor} className="doctor-switcher-avatar" />
                 <span className="doctor-switcher-meta">
                   <strong>{doctor.name}</strong>
                   <small>{doctor.specialty}</small>

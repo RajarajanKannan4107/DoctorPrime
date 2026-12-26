@@ -5,6 +5,7 @@ import { loadTasks, saveTasks } from "../../services/taskStore.js";
 import { loadPatients } from "../../services/patientStore.js";
 import { loadSelectedDoctor } from "../../services/doctorStore.js";
 import DoctorSwitcher from "../../components/DoctorSwitcher.jsx";
+import DoctorAvatar from "../../components/DoctorAvatar.jsx";
 
 const outcomeLabels = {
   unreachable: "Unreachable",
@@ -164,9 +165,17 @@ export default function DashboardPage() {
     function syncStores() {
       setPatients(loadPatients());
       setTasks(loadTasks());
+      setActiveDoctor(loadSelectedDoctor());
+    }
+    function handleDoctorChange(event) {
+      setActiveDoctor(event.detail || loadSelectedDoctor());
     }
     window.addEventListener("focus", syncStores);
-    return () => window.removeEventListener("focus", syncStores);
+    window.addEventListener("dp:doctor-change", handleDoctorChange);
+    return () => {
+      window.removeEventListener("focus", syncStores);
+      window.removeEventListener("dp:doctor-change", handleDoctorChange);
+    };
   }, []);
 
   useEffect(() => {
@@ -383,8 +392,13 @@ export default function DashboardPage() {
             <span className="privacy-icon" aria-hidden="true">✓</span>
             <div><strong>Privacy first</strong><span>Demo data only</span></div>
           </div>
-          <button className="profile-button" type="button" aria-label={`Signed in as ${activeDoctor.name}`}>
-            <span className="profile-avatar">{activeDoctor.initials}</span>
+          <button
+            className="profile-button"
+            type="button"
+            aria-label={`Edit profile for ${activeDoctor.name}`}
+            onClick={() => navigate("/profile", { state: { from: "/dashboard" } })}
+          >
+            <DoctorAvatar doctor={activeDoctor} className="profile-avatar" />
             <span className="profile-copy"><strong>{activeDoctor.name}</strong><small>{activeDoctor.specialty}</small></span>
             <span className="profile-menu" aria-hidden="true">···</span>
           </button>

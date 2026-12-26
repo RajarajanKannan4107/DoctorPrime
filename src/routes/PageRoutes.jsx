@@ -14,6 +14,7 @@ import LoginPage from "../pages/auth/LoginPage.jsx";
 import PatientListPage from "../pages/patients/PatientListPage.jsx";
 import PatientImportPage from "../pages/patients/PatientImportPage.jsx";
 import NewPatientPage from "../pages/patients/NewPatientPage.jsx";
+import ProfilePage from "../pages/profile/ProfilePage.jsx";
 import WhatsAppPage from "../pages/whatsapp/WhatsAppPage.jsx";
 
 function StyledPage({ styles, children }) {
@@ -54,4 +55,7 @@ export function NewFollowUpRoute() {
 }
 export function NewPatientRoute() {
   return <StyledPage styles={dashboardStyles}><NewPatientPage /></StyledPage>;
+}
+export function ProfileRoute() {
+  return <StyledPage styles={dashboardStyles}><ProfilePage /></StyledPage>;
 }
