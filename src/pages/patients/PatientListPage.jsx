@@ -59,6 +59,7 @@ export default function PatientListPage() {
         <nav className="main-nav" aria-label="Clinic workspace">
           <Link className="nav-link" to="/dashboard"><span aria-hidden="true">▦</span><span>Dashboard</span></Link>
           <Link aria-current="page" className="nav-link is-active" to="/patients"><span aria-hidden="true">♙</span><span>Patient directory</span></Link>
+          <Link className="nav-link" to="/patients/import"><span aria-hidden="true">⇧</span><span>Import CSV</span></Link>
           <Link className="nav-link" to="/whatsapp"><span aria-hidden="true">W</span><span>WhatsApp demo</span></Link>
         </nav>
         <div className="sidebar-bottom">
