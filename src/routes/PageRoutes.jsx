@@ -6,6 +6,7 @@ import whatsappStyles from "../styles/whatsapp.css?inline";
 import patientsStyles from "../styles/patients.css?inline";
 import patientImportStyles from "../styles/patient-import.css?inline";
 import DoctorDashboard from "../pages/dashboard/DoctorDashboard.jsx";
+import FollowUpsPage from "../pages/dashboard/FollowUpsPage.jsx";
 import NewFollowUpPage from "../pages/dashboard/NewFollowUpPage.jsx";
 import HomePage from "../pages/home/HomePage.jsx";
 import LoginPage from "../pages/auth/LoginPage.jsx";
@@ -25,27 +26,24 @@ function StyledPage({ styles, children }) {
 export function HomeRoute() {
   return <StyledPage styles={homeStyles}><HomePage /></StyledPage>;
 }
-
 export function LoginRoute() {
   return <StyledPage styles={loginStyles}><LoginPage /></StyledPage>;
 }
-
 export function DashboardRoute() {
   return <StyledPage styles={dashboardStyles}><DoctorDashboard /></StyledPage>;
 }
-
+export function FollowUpsRoute() {
+  return <StyledPage styles={dashboardStyles}><FollowUpsPage /></StyledPage>;
+}
 export function WhatsAppRoute() {
   return <StyledPage styles={whatsappStyles}><WhatsAppPage /></StyledPage>;
 }
-
 export function PatientsRoute() {
   return <StyledPage styles={`${dashboardStyles}\n${patientsStyles}`}><PatientListPage /></StyledPage>;
 }
-
 export function PatientImportRoute() {
   return <StyledPage styles={`${dashboardStyles}\n${patientsStyles}\n${patientImportStyles}`}><PatientImportPage /></StyledPage>;
 }
-
 export function NewFollowUpRoute() {
   return <StyledPage styles={dashboardStyles}><NewFollowUpPage /></StyledPage>;
 }

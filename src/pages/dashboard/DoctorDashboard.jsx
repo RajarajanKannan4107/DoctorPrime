@@ -126,8 +126,11 @@ export default function DashboardPage() {
   const [followupOpen, setFollowupOpen] = useState(false);
   const [activeTaskId, setActiveTaskId] = useState(null);
   const [toast, setToast] = useState(null);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [checkedTasks, setCheckedTasks] = useState({});
   const followupDialogRef = useRef(null);
   const taskDialogRef = useRef(null);
+  const notifRef = useRef(null);
 
   const today = new Date();
   const todayLabel = new Intl.DateTimeFormat("en-IN", {
@@ -191,6 +194,16 @@ export default function DashboardPage() {
     window.addEventListener("focus", onFocus);
     return () => window.removeEventListener("focus", onFocus);
   }, []);
+
+  // Close notification popover on outside click
+  useEffect(() => {
+    if (!notifOpen) return;
+    function handleClick(e) {
+      if (notifRef.current && !notifRef.current.contains(e.target)) setNotifOpen(false);
+    }
+    document.addEventListener("mousedown", handleClick);
+    return () => document.removeEventListener("mousedown", handleClick);
+  }, [notifOpen]);
 
   function notify(message, isError = false) {
     setToast({ id: Date.now(), message, isError });
@@ -343,7 +356,7 @@ export default function DashboardPage() {
         <p className="nav-label">WORKSPACE</p>
         <nav className="main-nav" aria-label="Main navigation">
           {["overview", "followups", "patients", "medication"].map((name) => (
-            <button className={`nav-link${view === name ? " is-active" : ""}`} key={name} type="button" onClick={() => changeView(name)}>
+            <button className={`nav-link${view === name ? " is-active" : ""}`} key={name} type="button" onClick={() => name === "followups" ? navigate("/followups") : changeView(name)}>
               <NavIcon name={name} />
               <span>{name === "followups" ? "Follow-ups" : name[0].toUpperCase() + name.slice(1)}</span>
               {name === "followups" && <span className="nav-count">{openTasks.length}</span>}
@@ -385,10 +398,25 @@ export default function DashboardPage() {
           <div className="breadcrumbs"><span>Demo Clinic</span><span className="crumb-slash">/</span><strong>{viewLabels[view]}</strong></div>
           <div className="topbar-actions">
             <span className="demo-badge"><span /> SYNTHETIC DATA</span>
-            <button className="icon-button notification-button" type="button" aria-label="Notifications">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4" /></svg>
-              <i />
-            </button>
+            <div className="notif-wrap" ref={notifRef}>
+              <button className="icon-button notification-button" type="button" aria-label="Notifications" onClick={() => setNotifOpen((o) => !o)}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4" /></svg>
+                <i />
+              </button>
+              {notifOpen && (
+                <div className="notif-popover" role="dialog" aria-label="Notifications">
+                  <div className="notif-header">
+                    <strong>Notifications</strong>
+                    <button className="notif-close" type="button" onClick={() => setNotifOpen(false)} aria-label="Close">×</button>
+                  </div>
+                  <div className="notif-empty">
+                    <span className="notif-empty-icon">🔔</span>
+                    <p>No notifications right now.</p>
+                    <small>You're all caught up!</small>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         </header>
 
@@ -410,7 +438,7 @@ export default function DashboardPage() {
               <section className="content-card queue-card">
                 <div className="card-heading">
                   <div><div className="card-title-row"><h2>Needs your attention</h2><span className="tiny-count">{openTasks.length}</span></div><p className="card-description">Missed follow-ups, sorted by risk and due date.</p></div>
-                  <button className="text-button" type="button" onClick={() => changeView("followups")}>View all <span>→</span></button>
+                  <button className="text-button" type="button" onClick={() => navigate("/followups")}>View all <span>→</span></button>
                 </div>
                 <div className="queue-list">
                   {openTasks.length
@@ -443,11 +471,25 @@ export default function DashboardPage() {
                 <div className="mini-task-list">
                   {todayTasks.map((task) => {
                     const patient = patientById.get(task.patientId);
-                    const resolved = !isOpen(task);
-                    return <div className="mini-task" key={task.id}><span className={`mini-task-check${resolved ? "" : " is-open"}`}>{resolved ? "✓" : ""}</span><span className="mini-task-copy">{patient.name} · {task.reason}</span><span className="mini-task-time">{task.owner}</span></div>;
+                    const resolved = !isOpen(task) || !!checkedTasks[task.id];
+                    return (
+                      <div className="mini-task" key={task.id}>
+                        <button
+                          className={`mini-task-check${resolved ? "" : " is-open"}`}
+                          type="button"
+                          aria-label={resolved ? "Mark as open" : "Mark as done"}
+                          onClick={() => setCheckedTasks((prev) => ({ ...prev, [task.id]: !prev[task.id] }))}
+                        >{resolved ? "✓" : ""}</button>
+                        <span
+                          className="mini-task-copy"
+                          style={{ textDecoration: resolved ? "line-through" : "none", opacity: resolved ? 0.5 : 1 }}
+                        >{patient.name} · {task.reason}</span>
+                        <span className="mini-task-time">{task.owner}</span>
+                      </div>
+                    );
                   })}
                 </div>
-                <button className="button button-soft full-width" type="button" onClick={() => changeView("followups")}>Open follow-up queue <span>→</span></button>
+                <button className="button button-soft full-width" type="button" onClick={() => navigate("/followups")}>Open follow-up queue <span>→</span></button>
               </section>
 
               <section className="content-card activity-card">
