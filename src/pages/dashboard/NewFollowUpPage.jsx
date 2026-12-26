@@ -1,15 +1,7 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { addTask, generateTaskId } from "../../services/taskStore.js";
-
-const patients = [
-  { id: "asha", name: "Asha Verma", risk: "high" },
-  { id: "ravi", name: "Ravi Patel", risk: "high" },
-  { id: "meena", name: "Meena Rao", risk: "normal" },
-  { id: "john", name: "John D'Souza", risk: "normal" },
-  { id: "kavya", name: "Kavya Shah", risk: "high" },
-  { id: "dev", name: "Dev Menon", risk: "normal" },
-];
+import { loadPatients } from "../../services/patientStore.js";
 
 function displayDate(dateString) {
   const [year, month, day] = dateString.split("-").map(Number);
@@ -18,6 +10,7 @@ function displayDate(dateString) {
 
 export default function NewFollowUpPage() {
   const navigate = useNavigate();
+  const [patients] = useState(loadPatients);
   const [submitted, setSubmitted] = useState(false);
 
   function dateOffset(days) {

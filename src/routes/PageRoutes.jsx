@@ -13,6 +13,7 @@ import HomePage from "../pages/home/HomePage.jsx";
 import LoginPage from "../pages/auth/LoginPage.jsx";
 import PatientListPage from "../pages/patients/PatientListPage.jsx";
 import PatientImportPage from "../pages/patients/PatientImportPage.jsx";
+import NewPatientPage from "../pages/patients/NewPatientPage.jsx";
 import WhatsAppPage from "../pages/whatsapp/WhatsAppPage.jsx";
 
 function StyledPage({ styles, children }) {
@@ -50,4 +51,7 @@ export function TaskDetailRoute() {
 }
 export function NewFollowUpRoute() {
   return <StyledPage styles={dashboardStyles}><NewFollowUpPage /></StyledPage>;
+}
+export function NewPatientRoute() {
+  return <StyledPage styles={dashboardStyles}><NewPatientPage /></StyledPage>;
 }
