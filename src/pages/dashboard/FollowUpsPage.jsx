@@ -204,7 +204,7 @@ export default function FollowUpsPage() {
                     {visibleTasks.map((task) => {
                       const patient = patientById.get(task.patientId);
                       return (
-                        <tr key={task.id} onClick={() => navigate(`/followups/${task.id}`)} style={{ cursor: "pointer" }}>
+                        <tr key={task.id} onClick={() => navigate(`/patient/${task.id}`)} style={{ cursor: "pointer" }}>
                           <td>
                             <span className="table-patient">
                               <PatientAvatar patient={patient} />
@@ -218,7 +218,7 @@ export default function FollowUpsPage() {
                           <td><StatusBadge status={task.status} /></td>
                           <td>
                             <button className="row-action" type="button"
-                              onClick={(e) => { e.stopPropagation(); navigate(`/followups/${task.id}`); }}
+                              onClick={(e) => { e.stopPropagation(); navigate(`/patient/${task.id}`); }}
                               aria-label={`View ${patient?.name}`}>›</button>
                           </td>
                         </tr>

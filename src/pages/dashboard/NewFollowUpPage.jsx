@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { addTask } from "../../services/taskStore.js";
+import { addTask, generateTaskId } from "../../services/taskStore.js";
 
 const patients = [
   { id: "asha", name: "Asha Verma", risk: "high" },
@@ -36,7 +36,7 @@ export default function NewFollowUpPage() {
     const owner = String(formData.get("owner"));
 
     const newTask = {
-      id: `task-${Date.now()}`,
+      id: generateTaskId(),
       patientId,
       dueDate,
       reason,

@@ -30,7 +30,7 @@ export default function App() {
           <Route path="/whatsapp" element={<WhatsAppRoute />} />
           <Route path="/dashboard" element={<DashboardRoute />} />
           <Route path="/followups" element={<FollowUpsRoute />} />
-          <Route path="/followups/:taskId" element={<TaskDetailRoute />} />
+          <Route path="/patient/:id" element={<TaskDetailRoute />} />
           <Route path="/new-followup" element={<NewFollowUpRoute />} />
           <Route path="/patients" element={<PatientsRoute />} />
           <Route path="/patients/import" element={<PatientImportRoute />} />
