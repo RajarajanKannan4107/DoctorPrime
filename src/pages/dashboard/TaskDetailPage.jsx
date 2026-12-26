@@ -1,17 +1,7 @@
-import React, { useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import React, { useMemo, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
 import { loadTasks, saveTasks } from "../../services/taskStore.js";
-import logoUrl from "../../assets/doctorprime-logo.png";
-
-const patients = [
-  { id: "asha",  name: "Asha Verma",   age: 54, risk: "high",   condition: "Long-term care",    tone: "tone-rose" },
-  { id: "ravi",  name: "Ravi Patel",   age: 61, risk: "high",   condition: "Long-term care",    tone: "tone-blue" },
-  { id: "meena", name: "Meena Rao",    age: 47, risk: "normal", condition: "Routine follow-up", tone: "" },
-  { id: "john",  name: "John D'Souza", age: 58, risk: "normal", condition: "Long-term care",    tone: "tone-gold" },
-  { id: "kavya", name: "Kavya Shah",   age: 43, risk: "high",   condition: "Long-term care",    tone: "tone-rose" },
-  { id: "dev",   name: "Dev Menon",    age: 66, risk: "normal", condition: "Routine follow-up", tone: "tone-blue" },
-];
-const patientById = new Map(patients.map((p) => [p.id, p]));
+import { loadPatients } from "../../services/patientStore.js";
 
 const outcomeLabels = {
   unreachable: "Unreachable", callback: "Callback asked", no_reply: "No reply",
@@ -21,7 +11,7 @@ const outcomeLabels = {
 const resolvedOutcomes = new Set(["rescheduled", "confirmed", "moved", "opted_out", "other"]);
 
 function isOpen(task) { return !resolvedOutcomes.has(task.status); }
-function taskRisk(task) { return task.risk || patientById.get(task.patientId)?.risk || "normal"; }
+function taskRisk(task, patient) { return task.risk || patient?.risk || "normal"; }
 function initials(name) { return name.split(/\s+/).slice(0,2).map(p => p[0]).join("").toUpperCase(); }
 function displayDate(ds) {
   const [y,m,d] = ds.split("-").map(Number);
@@ -31,6 +21,8 @@ function displayDate(ds) {
 export default function TaskDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const [patients] = useState(loadPatients);
+  const patientById = useMemo(() => new Map(patients.map((p) => [p.id, p])), [patients]);
   const [tasks, setTasks] = useState(loadTasks);
   const [saved, setSaved] = useState(false);
 
@@ -65,7 +57,7 @@ export default function TaskDetailPage() {
   }
 
   const open = isOpen(task);
-  const risk = taskRisk(task);
+  const risk = taskRisk(task, patient);
 
   return (
     <div className="td-shell">
@@ -199,11 +191,22 @@ export default function TaskDetailPage() {
               <section className="td-section">
                 <h2 className="td-section-title">Patient</h2>
                 <div className="td-detail-row"><span>Name</span><strong>{patient.name}</strong></div>
+                {patient.code && <div className="td-detail-row"><span>Patient ID</span><strong>{patient.code}</strong></div>}
                 <div className="td-detail-row"><span>Age</span><strong>{patient.age} years</strong></div>
+                {patient.gender && <div className="td-detail-row"><span>Gender</span><strong>{patient.gender}</strong></div>}
+                {patient.bloodGroup && <div className="td-detail-row"><span>Blood group</span><strong>{patient.bloodGroup}</strong></div>}
+                {patient.phone && <div className="td-detail-row"><span>Phone</span><strong>{patient.phone}</strong></div>}
+                {patient.email && <div className="td-detail-row"><span>Email</span><strong>{patient.email}</strong></div>}
                 <div className="td-detail-row"><span>Condition</span><strong>{patient.condition}</strong></div>
                 <div className="td-detail-row"><span>Risk</span>
                   <strong><span className={`risk-pill ${risk === "high" ? "risk-high" : "risk-normal"}`}>{risk === "high" ? "High" : "Normal"}</span></strong>
                 </div>
+                {patient.notes && (
+                  <div className="td-detail-row" style={{ flexDirection: "column", gap: 6 }}>
+                    <span>Notes</span>
+                    <strong style={{ fontWeight: 500, textAlign: "left" }}>{patient.notes}</strong>
+                  </div>
+                )}
               </section>
             </aside>
           </div>

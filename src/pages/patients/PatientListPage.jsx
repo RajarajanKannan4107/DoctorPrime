@@ -1,15 +1,8 @@
 import React, { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import logoUrl from "../../assets/doctorprime-logo.png";
-
-const patients = [
-  { id: "DP-1042", name: "Asha Verma", age: 54, risk: "high", condition: "Long-term care", phone: "+91 98765 01042", nextVisit: "28 Dec 2026", tone: "tone-rose" },
-  { id: "DP-1058", name: "Ravi Patel", age: 61, risk: "high", condition: "Long-term care", phone: "+91 98765 01058", nextVisit: "29 Dec 2026", tone: "tone-blue" },
-  { id: "DP-1071", name: "Meena Rao", age: 47, risk: "normal", condition: "Routine follow-up", phone: "+91 98765 01071", nextVisit: "4 Jan 2027", tone: "" },
-  { id: "DP-1086", name: "John D'Souza", age: 58, risk: "normal", condition: "Long-term care", phone: "+91 98765 01086", nextVisit: "6 Jan 2027", tone: "tone-gold" },
-  { id: "DP-1093", name: "Kavya Shah", age: 43, risk: "high", condition: "Long-term care", phone: "+91 98765 01093", nextVisit: "8 Jan 2027", tone: "tone-rose" },
-  { id: "DP-1104", name: "Dev Menon", age: 66, risk: "normal", condition: "Routine follow-up", phone: "+91 98765 01104", nextVisit: "11 Jan 2027", tone: "tone-blue" },
-];
+import { loadPatients } from "../../services/patientStore.js";
+import DoctorSwitcher from "../../components/DoctorSwitcher.jsx";
 
 function initials(name) {
   return name.split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
@@ -20,19 +13,21 @@ function PatientCard({ patient }) {
   return (
     <article className="patient-card">
       <div className="patient-card-top">
-        <span className={`patient-avatar ${patient.tone}`}>{initials(patient.name)}</span>
+        <span className={`patient-avatar ${patient.tone || ""}`}>{initials(patient.name)}</span>
         <span className={`risk-pill ${highPriority ? "risk-high" : "risk-normal"}`}>{highPriority ? "High" : "Normal"}</span>
       </div>
       <h2>{patient.name}, {patient.age}</h2>
-      <p className="patient-diagnosis">{patient.condition} · Demo profile</p>
-      <div className="patient-card-detail"><span>Patient ID</span><strong>{patient.id}</strong></div>
-      <div className="patient-next">Next visit · {patient.nextVisit}</div>
-      <small className="patient-phone">{patient.phone}</small>
+      <p className="patient-diagnosis">{patient.condition}</p>
+      <div className="patient-card-detail"><span>Patient ID</span><strong>{patient.code || patient.id}</strong></div>
+      <div className="patient-next">Next visit · {patient.nextVisit || "Not scheduled"}</div>
+      <small className="patient-phone">{patient.phone || "No phone recorded"}</small>
     </article>
   );
 }
 
 export default function PatientListPage() {
+  const navigate = useNavigate();
+  const [patients] = useState(loadPatients);
   const [query, setQuery] = useState("");
   const [riskFilter, setRiskFilter] = useState("all");
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -40,9 +35,9 @@ export default function PatientListPage() {
     const normalizedQuery = query.trim().toLowerCase();
     return patients.filter((patient) => (
       (riskFilter === "all" || patient.risk === riskFilter)
-      && `${patient.name} ${patient.id} ${patient.phone} ${patient.condition}`.toLowerCase().includes(normalizedQuery)
+      && `${patient.name} ${patient.code || ""} ${patient.id} ${patient.phone || ""} ${patient.condition}`.toLowerCase().includes(normalizedQuery)
     ));
-  }, [query, riskFilter]);
+  }, [patients, query, riskFilter]);
 
   return (
     <div className={`app-shell patients-page${sidebarOpen ? " patients-sidebar-open" : ""}`}>
@@ -50,11 +45,7 @@ export default function PatientListPage() {
         <Link className="brand" to="/" aria-label="DoctorPrime home">
           <img className="brand-logo" src={logoUrl} alt="DoctorPrime Automation Systems" />
         </Link>
-        <div className="workspace-switcher">
-          <span className="clinic-avatar">D</span>
-          <span className="workspace-copy"><strong>Demo Clinic</strong><small>Staff workspace</small></span>
-          <span className="workspace-chevron" aria-hidden="true">⌄</span>
-        </div>
+        <DoctorSwitcher />
         <p className="nav-label">CLINIC WORKSPACE</p>
         <nav className="main-nav" aria-label="Clinic workspace">
           <Link className="nav-link" to="/dashboard"><span aria-hidden="true">▦</span><span>Dashboard</span></Link>
@@ -82,7 +73,15 @@ export default function PatientListPage() {
             <span /><span /><span />
           </button>
           <div className="breadcrumbs"><span>Demo Clinic</span><span className="crumb-slash">/</span><strong>Patients</strong></div>
-          <div className="topbar-actions"><span className="demo-badge"><span /> DEMO DATA</span></div>
+          <div className="topbar-actions">
+            <button
+              className="new-patient-topbar-btn"
+              type="button"
+              onClick={() => navigate("/patients/new", { state: { from: "/patients" } })}
+            >
+              <span>+</span> New patient
+            </button>
+          </div>
         </header>
 
         <div className="page-wrap">
@@ -90,7 +89,7 @@ export default function PatientListPage() {
             <div>
               <p className="eyebrow">PATIENT RECORDS</p>
               <h1>Patient directory</h1>
-              <p className="page-subtitle">Search and review demo patient records for the clinic.</p>
+              <p className="page-subtitle">Search and review clinic patient records.</p>
             </div>
           </div>
 

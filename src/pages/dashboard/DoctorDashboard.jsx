@@ -2,15 +2,9 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import logoUrl from "../../assets/doctorprime-logo.png";
 import { loadTasks, saveTasks } from "../../services/taskStore.js";
-
-const patients = [
-  { id: "asha", name: "Asha Verma", age: 54, risk: "high", condition: "Long-term care", tone: "tone-rose", medication: "Demo medicine A", medicationStatus: "Taken", medicationDate: "Today, 8:02 AM" },
-  { id: "ravi", name: "Ravi Patel", age: 61, risk: "high", condition: "Long-term care", tone: "tone-blue", medication: "Demo medicine B", medicationStatus: "No reply", medicationDate: "Yesterday, 8:00 PM" },
-  { id: "meena", name: "Meena Rao", age: 47, risk: "normal", condition: "Routine follow-up", tone: "", medication: "Demo medicine C", medicationStatus: "Taken", medicationDate: "Yesterday, 8:05 AM" },
-  { id: "john", name: "John D'Souza", age: 58, risk: "normal", condition: "Long-term care", tone: "tone-gold", medication: "Demo medicine D", medicationStatus: "Not taken", medicationDate: "Dec 24, 8:12 PM" },
-  { id: "kavya", name: "Kavya Shah", age: 43, risk: "high", condition: "Long-term care", tone: "tone-rose", medication: "Demo medicine E", medicationStatus: "Taken", medicationDate: "Dec 24, 8:03 AM" },
-  { id: "dev", name: "Dev Menon", age: 66, risk: "normal", condition: "Routine follow-up", tone: "tone-blue", medication: "Demo medicine F", medicationStatus: "No reply", medicationDate: "Dec 23, 8:00 PM" },
-];
+import { loadPatients } from "../../services/patientStore.js";
+import { loadSelectedDoctor } from "../../services/doctorStore.js";
+import DoctorSwitcher from "../../components/DoctorSwitcher.jsx";
 
 const outcomeLabels = {
   unreachable: "Unreachable",
@@ -29,7 +23,6 @@ const filterLabels = {
   high: "Open high-risk tasks, oldest first.",
   all: "All follow-ups, newest activity first.",
 };
-const patientById = new Map(patients.map((patient) => [patient.id, patient]));
 const viewLabels = { overview: "Overview", followups: "Follow-ups", patients: "Patients", medication: "Medication", reports: "Reports" };
 
 function dateOffset(days) {
@@ -63,8 +56,8 @@ function isOpen(task) {
   return !resolvedOutcomes.has(task.status);
 }
 
-function taskRisk(task) {
-  return task.risk || patientById.get(task.patientId)?.risk || "normal";
+function taskRisk(task, patientById) {
+  return task.risk || patientById?.get(task.patientId)?.risk || "normal";
 }
 
 function RiskBadge({ risk }) {
@@ -117,6 +110,9 @@ function EmptyState({ title, description, icon = "✓" }) {
 
 export default function DashboardPage() {
   const navigate = useNavigate();
+  const [activeDoctor, setActiveDoctor] = useState(loadSelectedDoctor);
+  const [patients, setPatients] = useState(loadPatients);
+  const patientById = useMemo(() => new Map(patients.map((patient) => [patient.id, patient])), [patients]);
   const [tasks, setTasks] = useState(loadTasks);
   const [view, setView] = useState("overview");
   const [filter, setFilter] = useState("open");
@@ -138,7 +134,7 @@ export default function DashboardPage() {
   }).format(today).toUpperCase();
   const todayShort = new Intl.DateTimeFormat("en-IN", { day: "2-digit", month: "short" }).format(today).toUpperCase();
   const openTasks = useMemo(() => tasks.filter(isOpen), [tasks]);
-  const highRiskTasks = useMemo(() => openTasks.filter((task) => taskRisk(task) === "high"), [openTasks]);
+  const highRiskTasks = useMemo(() => openTasks.filter((task) => taskRisk(task, patientById) === "high"), [openTasks, patientById]);
   const recoveredTasks = useMemo(() => tasks.filter((task) => resolvedOutcomes.has(task.status)), [tasks]);
   const currentTask = tasks.find((task) => task.id === activeTaskId);
   const currentPatient = currentTask ? patientById.get(currentTask.patientId) : null;
@@ -147,22 +143,31 @@ export default function DashboardPage() {
     let filtered = filter === "all"
       ? [...tasks].sort((left, right) => right.dueDate.localeCompare(left.dueDate))
       : [...openTasks].sort((left, right) => {
-        const riskOrder = (taskRisk(left) === "high" ? 0 : 1) - (taskRisk(right) === "high" ? 0 : 1);
+        const riskOrder = (taskRisk(left, patientById) === "high" ? 0 : 1) - (taskRisk(right, patientById) === "high" ? 0 : 1);
         return riskOrder || left.dueDate.localeCompare(right.dueDate);
       });
-    if (filter === "high") filtered = filtered.filter((task) => taskRisk(task) === "high");
+    if (filter === "high") filtered = filtered.filter((task) => taskRisk(task, patientById) === "high");
     const query = queueSearch.trim().toLowerCase();
     if (!query) return filtered;
     return filtered.filter((task) => {
       const patient = patientById.get(task.patientId);
-      return `${patient.name} ${patient.condition} ${task.reason} ${task.owner} ${outcomeLabels[task.status]}`.toLowerCase().includes(query);
+      return `${patient?.name || ""} ${patient?.condition || ""} ${task.reason} ${task.owner} ${outcomeLabels[task.status]}`.toLowerCase().includes(query);
     });
-  }, [filter, openTasks, queueSearch, tasks]);
+  }, [filter, openTasks, patientById, queueSearch, tasks]);
 
   const visiblePatients = useMemo(() => {
     const query = patientSearch.trim().toLowerCase();
     return patients.filter((patient) => `${patient.name} ${patient.condition} ${patient.risk}`.toLowerCase().includes(query));
-  }, [patientSearch]);
+  }, [patientSearch, patients]);
+
+  useEffect(() => {
+    function syncStores() {
+      setPatients(loadPatients());
+      setTasks(loadTasks());
+    }
+    window.addEventListener("focus", syncStores);
+    return () => window.removeEventListener("focus", syncStores);
+  }, []);
 
   useEffect(() => {
     saveTasks(tasks);
@@ -296,7 +301,7 @@ export default function DashboardPage() {
     return (
       <tr key={task.id} onClick={() => openTask(task.id)}>
         <td><PatientCell patient={patient} /></td>
-        <td><RiskBadge risk={taskRisk(task)} /></td>
+        <td><RiskBadge risk={taskRisk(task, patientById)} /></td>
         <td><span className={`queue-due${isOpen(task) ? " overdue" : ""}`}>{displayDate(task.dueDate)}<br />{overdueLabel(task.dueDate)}</span></td>
         <td>{task.reason}</td>
         <td>{task.owner}</td>
@@ -347,15 +352,11 @@ export default function DashboardPage() {
           <img className="brand-logo" src={logoUrl} alt="DoctorPrime Automation Systems" />
         </Link>
 
-        <div className="workspace-switcher">
-          <span className="clinic-avatar">D</span>
-          <span className="workspace-copy"><strong>Demo Clinic</strong><small>Staff workspace</small></span>
-          <span className="workspace-chevron" aria-hidden="true">⌄</span>
-        </div>
+        <DoctorSwitcher onChange={setActiveDoctor} />
 
         <p className="nav-label">WORKSPACE</p>
         <nav className="main-nav" aria-label="Main navigation">
-          {["overview", "followups", "patients", "medication"].map((name) => (
+          {["overview", "followups", "medication"].map((name) => (
             <button className={`nav-link${view === name ? " is-active" : ""}`} key={name} type="button" onClick={() => name === "followups" ? navigate("/followups") : changeView(name)}>
               <NavIcon name={name} />
               <span>{name === "followups" ? "Follow-ups" : name[0].toUpperCase() + name.slice(1)}</span>
@@ -382,9 +383,9 @@ export default function DashboardPage() {
             <span className="privacy-icon" aria-hidden="true">✓</span>
             <div><strong>Privacy first</strong><span>Demo data only</span></div>
           </div>
-          <button className="profile-button" type="button" aria-label="Signed in as Neha Sharma">
-            <span className="profile-avatar">NS</span>
-            <span className="profile-copy"><strong>Neha Sharma</strong><small>Care coordinator</small></span>
+          <button className="profile-button" type="button" aria-label={`Signed in as ${activeDoctor.name}`}>
+            <span className="profile-avatar">{activeDoctor.initials}</span>
+            <span className="profile-copy"><strong>{activeDoctor.name}</strong><small>{activeDoctor.specialty}</small></span>
             <span className="profile-menu" aria-hidden="true">···</span>
           </button>
         </div>
@@ -397,7 +398,13 @@ export default function DashboardPage() {
           </button>
           <div className="breadcrumbs"><span>Demo Clinic</span><span className="crumb-slash">/</span><strong>{viewLabels[view]}</strong></div>
           <div className="topbar-actions">
-            <span className="demo-badge"><span /> SYNTHETIC DATA</span>
+            <button
+              className="new-patient-topbar-btn"
+              type="button"
+              onClick={() => navigate("/patients/new", { state: { from: "/dashboard" } })}
+            >
+              <span>+</span> New patient
+            </button>
             <div className="notif-wrap" ref={notifRef}>
               <button className="icon-button notification-button" type="button" aria-label="Notifications" onClick={() => setNotifOpen((o) => !o)}>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4" /></svg>
@@ -423,7 +430,7 @@ export default function DashboardPage() {
         <div className="page-wrap">
           <section className={`view-panel${view === "overview" ? " is-visible" : ""}`} aria-labelledby="page-title">
             <div className="page-heading">
-              <div><p className="eyebrow">{todayLabel}</p><h1 id="page-title">Good morning, Neha <span className="wave">✳</span></h1><p className="page-subtitle">Here’s what needs your attention today.</p></div>
+              <div><p className="eyebrow">{todayLabel}</p><h1 id="page-title">Good morning, {activeDoctor.firstName} <span className="wave">✳</span></h1><p className="page-subtitle">Here’s what needs your attention today.</p></div>
               <button className="button button-primary" type="button" onClick={() => navigate("/new-followup")}><span className="button-plus">+</span> New follow-up</button>
             </div>
 
@@ -443,7 +450,7 @@ export default function DashboardPage() {
                 <div className="queue-list">
                   {openTasks.length
                     ? [...openTasks].sort((left, right) => {
-                      const riskOrder = (taskRisk(left) === "high" ? 0 : 1) - (taskRisk(right) === "high" ? 0 : 1);
+                      const riskOrder = (taskRisk(left, patientById) === "high" ? 0 : 1) - (taskRisk(right, patientById) === "high" ? 0 : 1);
                       return riskOrder || left.dueDate.localeCompare(right.dueDate);
                     }).slice(0, 4).map((task) => {
                       const patient = patientById.get(task.patientId);
@@ -452,7 +459,7 @@ export default function DashboardPage() {
                           if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openTask(task.id); }
                         }}>
                           <span className="patient-cell"><PatientAvatar patient={patient} /><span><strong className="patient-name">{patient.name}</strong><small className="patient-meta">{task.reason}</small></span></span>
-                          <RiskBadge risk={taskRisk(task)} /><span className="queue-due overdue">{overdueLabel(task.dueDate)}</span><span className="row-arrow">›</span>
+                          <RiskBadge risk={taskRisk(task, patientById)} /><span className="queue-due overdue">{overdueLabel(task.dueDate)}</span><span className="row-arrow">›</span>
                         </div>
                       );
                     })
@@ -471,14 +478,31 @@ export default function DashboardPage() {
                 <div className="mini-task-list">
                   {todayTasks.map((task) => {
                     const patient = patientById.get(task.patientId);
-                    const resolved = !isOpen(task) || !!checkedTasks[task.id];
+                    const resolved = task.id in checkedTasks ? checkedTasks[task.id] : !isOpen(task);
                     return (
-                      <div className="mini-task" key={task.id}>
+                      <div
+                        className="mini-task is-clickable"
+                        key={task.id}
+                        role="button"
+                        tabIndex={0}
+                        aria-label={`Open ${patient.name} follow-up`}
+                        onClick={() => openTask(task.id)}
+                        onKeyDown={(event) => {
+                          if (event.target !== event.currentTarget) return;
+                          if (event.key === "Enter" || event.key === " ") {
+                            event.preventDefault();
+                            openTask(task.id);
+                          }
+                        }}
+                      >
                         <button
                           className={`mini-task-check${resolved ? "" : " is-open"}`}
                           type="button"
                           aria-label={resolved ? "Mark as open" : "Mark as done"}
-                          onClick={() => setCheckedTasks((prev) => ({ ...prev, [task.id]: !prev[task.id] }))}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            setCheckedTasks((prev) => ({ ...prev, [task.id]: !resolved }));
+                          }}
                         >{resolved ? "✓" : ""}</button>
                         <span
                           className="mini-task-copy"
@@ -598,7 +622,7 @@ export default function DashboardPage() {
             <div className="task-detail-header">
               <div className="task-detail-heading"><div className="task-person"><PatientAvatar patient={currentPatient} /><div><h2 id="task-dialog-title">{currentPatient.name}</h2><p>{currentPatient.age} years · {currentPatient.condition} · synthetic profile</p></div></div><button className="dialog-close" type="button" onClick={closeTaskDialog} aria-label="Close">×</button></div>
               <div className="task-details-grid">
-                <div className="task-detail-item"><span>PRIORITY</span><strong><RiskBadge risk={taskRisk(currentTask)} /></strong></div>
+                <div className="task-detail-item"><span>PRIORITY</span><strong><RiskBadge risk={taskRisk(currentTask, patientById)} /></strong></div>
                 <div className="task-detail-item"><span>FOLLOW-UP DATE</span><strong>{displayDate(currentTask.dueDate)}</strong></div>
                 <div className="task-detail-item"><span>OWNER</span><strong>{currentTask.owner}</strong></div>
                 <div className="task-detail-item"><span>STATUS</span><strong><StatusBadge status={currentTask.status} /></strong></div>

@@ -2,16 +2,9 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import logoUrl from "../../assets/doctorprime-logo.png";
 import { loadTasks, saveTasks } from "../../services/taskStore.js";
-
-const patients = [
-  { id: "asha",  name: "Asha Verma",   age: 54, risk: "high",   condition: "Long-term care",    tone: "tone-rose" },
-  { id: "ravi",  name: "Ravi Patel",   age: 61, risk: "high",   condition: "Long-term care",    tone: "tone-blue" },
-  { id: "meena", name: "Meena Rao",    age: 47, risk: "normal", condition: "Routine follow-up", tone: "" },
-  { id: "john",  name: "John D'Souza", age: 58, risk: "normal", condition: "Long-term care",    tone: "tone-gold" },
-  { id: "kavya", name: "Kavya Shah",   age: 43, risk: "high",   condition: "Long-term care",    tone: "tone-rose" },
-  { id: "dev",   name: "Dev Menon",    age: 66, risk: "normal", condition: "Routine follow-up", tone: "tone-blue" },
-];
-const patientById = new Map(patients.map((p) => [p.id, p]));
+import { loadPatients } from "../../services/patientStore.js";
+import { loadSelectedDoctor } from "../../services/doctorStore.js";
+import DoctorSwitcher from "../../components/DoctorSwitcher.jsx";
 
 const outcomeLabels = {
   unreachable: "Unreachable", callback: "Callback asked", no_reply: "No reply",
@@ -26,7 +19,7 @@ const filterLabels = {
 };
 
 function isOpen(task) { return !resolvedOutcomes.has(task.status); }
-function taskRisk(task) { return task.risk || patientById.get(task.patientId)?.risk || "normal"; }
+function taskRisk(task, patientById) { return task.risk || patientById?.get(task.patientId)?.risk || "normal"; }
 function initials(name) { return name.split(/\s+/).slice(0, 2).map((p) => p[0]).join("").toUpperCase(); }
 function displayDate(ds) {
   const [y, m, d] = ds.split("-").map(Number);
@@ -64,6 +57,14 @@ function NavIcon({ name }) {
 
 export default function FollowUpsPage() {
   const navigate = useNavigate();
+  const [activeDoctor, setActiveDoctor] = useState(loadSelectedDoctor);
+  const [patients, setPatients] = useState(loadPatients);
+  useEffect(() => {
+    function onDoctorChange(e) { if (e.detail) setActiveDoctor(e.detail); }
+    window.addEventListener("dp:doctor-change", onDoctorChange);
+    return () => window.removeEventListener("dp:doctor-change", onDoctorChange);
+  }, []);
+  const patientById = useMemo(() => new Map(patients.map((p) => [p.id, p])), [patients]);
   const [tasks, setTasks] = useState(loadTasks);
   const [filter, setFilter] = useState("open");
   const [search, setSearch] = useState("");
@@ -77,21 +78,24 @@ export default function FollowUpsPage() {
     let filtered = filter === "all"
       ? [...tasks].sort((a, b) => b.dueDate.localeCompare(a.dueDate))
       : [...openTasks].sort((a, b) => {
-          const r = (taskRisk(a) === "high" ? 0 : 1) - (taskRisk(b) === "high" ? 0 : 1);
+          const r = (taskRisk(a, patientById) === "high" ? 0 : 1) - (taskRisk(b, patientById) === "high" ? 0 : 1);
           return r || a.dueDate.localeCompare(b.dueDate);
         });
-    if (filter === "high") filtered = filtered.filter((t) => taskRisk(t) === "high");
+    if (filter === "high") filtered = filtered.filter((t) => taskRisk(t, patientById) === "high");
     const q = search.trim().toLowerCase();
     if (!q) return filtered;
     return filtered.filter((t) => {
       const p = patientById.get(t.patientId);
       return `${p?.name} ${p?.condition} ${t.reason} ${t.owner} ${outcomeLabels[t.status]}`.toLowerCase().includes(q);
     });
-  }, [filter, openTasks, search, tasks]);
+  }, [filter, openTasks, patientById, search, tasks]);
 
-  // Re-sync on focus (after returning from task detail)
+  // Re-sync on focus (after returning from task detail or new patient)
   useEffect(() => {
-    function onFocus() { setTasks(loadTasks()); }
+    function onFocus() {
+      setTasks(loadTasks());
+      setPatients(loadPatients());
+    }
     window.addEventListener("focus", onFocus);
     return () => window.removeEventListener("focus", onFocus);
   }, []);
@@ -110,16 +114,11 @@ export default function FollowUpsPage() {
         <Link className="brand" to="/" aria-label="DoctorPrime home">
           <img className="brand-logo" src={logoUrl} alt="DoctorPrime" />
         </Link>
-        <div className="workspace-switcher">
-          <span className="clinic-avatar">D</span>
-          <span className="workspace-copy"><strong>Demo Clinic</strong><small>Staff workspace</small></span>
-          <span className="workspace-chevron" aria-hidden="true">⌄</span>
-        </div>
+        <DoctorSwitcher />
         <p className="nav-label">WORKSPACE</p>
         <nav className="main-nav" aria-label="Main navigation">
           <button className="nav-link" type="button" onClick={() => navigate("/dashboard")}><NavIcon name="overview" /><span>Overview</span></button>
           <button className="nav-link is-active" type="button" onClick={() => navigate("/followups")}><NavIcon name="followups" /><span>Follow-ups</span><span className="nav-count">{openTasks.length}</span></button>
-          <button className="nav-link" type="button" onClick={() => navigate("/patients")}><NavIcon name="patients" /><span>Patients</span></button>
           <button className="nav-link" type="button" onClick={() => navigate("/dashboard")}><NavIcon name="medication" /><span>Medication</span></button>
         </nav>
         <p className="nav-label nav-label-spaced">INSIGHTS</p>
@@ -127,14 +126,18 @@ export default function FollowUpsPage() {
           <button className="nav-link" type="button" onClick={() => navigate("/dashboard")}><NavIcon name="reports" /><span>Reports</span></button>
           <Link className="nav-link" to="/whatsapp"><span aria-hidden="true">W</span><span>WhatsApp demo</span></Link>
         </nav>
+        <p className="nav-label nav-label-spaced">PATIENTS</p>
+        <nav className="main-nav" aria-label="Patient pages">
+          <Link className="nav-link" to="/patients"><NavIcon name="patients" /><span>Patient directory</span></Link>
+        </nav>
         <div className="sidebar-bottom">
           <div className="privacy-note">
             <span className="privacy-icon">✓</span>
             <div><strong>Privacy first</strong><span>Demo data only</span></div>
           </div>
-          <button className="profile-button" type="button">
-            <span className="profile-avatar">NS</span>
-            <span className="profile-copy"><strong>Neha Sharma</strong><small>Care coordinator</small></span>
+          <button className="profile-button" type="button" aria-label={`Signed in as ${activeDoctor.name}`}>
+            <span className="profile-avatar">{activeDoctor.initials}</span>
+            <span className="profile-copy"><strong>{activeDoctor.name}</strong><small>{activeDoctor.specialty}</small></span>
             <span className="profile-menu">···</span>
           </button>
         </div>
@@ -148,7 +151,13 @@ export default function FollowUpsPage() {
           </button>
           <div className="breadcrumbs"><span>Demo Clinic</span><span className="crumb-slash">/</span><strong>Follow-ups</strong></div>
           <div className="topbar-actions">
-            <span className="demo-badge"><span /> SYNTHETIC DATA</span>
+            <button
+              className="new-patient-topbar-btn"
+              type="button"
+              onClick={() => navigate("/patients/new", { state: { from: "/followups" } })}
+            >
+              <span>+</span> New patient
+            </button>
             <div className="notif-wrap" ref={notifRef}>
               <button className="icon-button notification-button" type="button" aria-label="Notifications" onClick={() => setNotifOpen((o) => !o)}>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4" /></svg>
@@ -211,7 +220,7 @@ export default function FollowUpsPage() {
                               <span><strong>{patient?.name}</strong><small>{patient?.condition}</small></span>
                             </span>
                           </td>
-                          <td><RiskBadge risk={taskRisk(task)} /></td>
+                          <td><RiskBadge risk={taskRisk(task, patientById)} /></td>
                           <td><span className={`queue-due${isOpen(task) ? " overdue" : ""}`}>{displayDate(task.dueDate)}<br />{overdueLabel(task.dueDate)}</span></td>
                           <td>{task.reason}</td>
                           <td>{task.owner}</td>
