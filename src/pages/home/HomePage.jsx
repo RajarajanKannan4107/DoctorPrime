@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import logoUrl from "../../../assets/doctorprime-logo.png";
+import logoUrl from "../../assets/doctorprime-logo.png";
 
 const demoClinics = [
   { name: "Sample Family Clinic", focus: "General practice", area: "Sample area" },
@@ -16,27 +16,7 @@ const processSteps = [
   ["Record the outcome", "Staff note what happened before the follow-up task is closed."],
 ];
 
-function HeroIllustration() {
-  return (
-    <svg className="hero-illustration" viewBox="0 0 1120 220" fill="none" aria-hidden="true">
-      <path d="M0 174c136-53 238-37 352-11 120 27 214 4 329-22 152-34 282-26 439 13v66H0v-46Z" fill="#1255A8" opacity=".55" />
-      <path d="M0 190c181-49 302-13 445-5 184 11 315-53 675-5" stroke="#69B9F1" strokeOpacity=".55" strokeWidth="2" />
-      <path d="M198 123 272 78l74 45v61H198v-61Z" fill="#F8FBFF" />
-      <path d="M184 124 272 69l89 55" stroke="#B9E4FF" strokeLinecap="round" strokeLinejoin="round" strokeWidth="7" />
-      <path d="M215 132h37v52h-37zM272 131h48v31h-48z" fill="#DCEEFF" />
-      <path d="M282 91h-20v21h20V91Z" fill="#1B72C8" />
-      <path d="M268 101h8m-4-4v8" stroke="white" strokeLinecap="round" strokeWidth="2" />
-      <rect x="478" y="87" width="182" height="105" rx="12" fill="#F8FBFF" />
-      <path d="M503 113h82M503 132h112M503 151h90" stroke="#B8CDE0" strokeLinecap="round" strokeWidth="7" />
-      <circle cx="633" cy="112" r="13" fill="#D8F3E7" />
-      <path d="m627 112 4 4 8-9" stroke="#218260" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" />
-      <path d="M715 114c0-21 18-38 40-38h126c22 0 40 17 40 38v14c0 21-18 38-40 38h-78l-34 24 8-24c-35-2-62-19-62-52Z" fill="#E7F4FF" />
-      <path d="M756 111h122M756 130h82" stroke="#8DB7DC" strokeLinecap="round" strokeWidth="8" />
-      <circle cx="1054" cy="85" r="28" fill="#FFD776" opacity=".95" />
-      <path d="M1016 179c14-25 34-37 60-37s47 12 60 37" stroke="#D7EDFF" strokeLinecap="round" strokeWidth="7" />
-    </svg>
-  );
-}
+
 
 function ClinicSearchResult({ clinic }) {
   return (
@@ -132,7 +112,28 @@ export default function HomePage() {
               </form>
               <p className="hero-note">Sample clinic search · Synthetic listings only · Doctors are not verified</p>
             </div>
-            <HeroIllustration />
+
+            <div className="hero-stats">
+              <div className="hero-stat">
+                <strong>3 languages</strong>
+                <span>Reminders in English, Hindi & Telugu</span>
+              </div>
+              <div className="hero-stat-divider" aria-hidden="true" />
+              <div className="hero-stat">
+                <strong>Zero duplicates</strong>
+                <span>Idempotency-safe retry on every reminder</span>
+              </div>
+              <div className="hero-stat-divider" aria-hidden="true" />
+              <div className="hero-stat">
+                <strong>Full audit trail</strong>
+                <span>Every action logged — consent, opt-out, delivery</span>
+              </div>
+              <div className="hero-stat-divider" aria-hidden="true" />
+              <div className="hero-stat">
+                <strong>WhatsApp-native</strong>
+                <span>Patients reply in the app they already use</span>
+              </div>
+            </div>
           </div>
         </section>
 
@@ -163,11 +164,15 @@ export default function HomePage() {
               <h2>Make sure the next step has an owner.</h2>
               <p>Follow the visit from the date a clinic sets to the outcome its staff records.</p>
             </div>
-            <ol className="process-grid">
+            <div className="process-grid">
               {processSteps.map(([title, description], index) => (
-                <li key={title}><span>{String(index + 1).padStart(2, "0")}</span><h3>{title}</h3><p>{description}</p></li>
+                <div className="process-step" key={title}>
+                  <span className="process-num">{String(index + 1).padStart(2, "0")}</span>
+                  <h3>{title}</h3>
+                  <p>{description}</p>
+                </div>
               ))}
-            </ol>
+            </div>
           </div>
         </section>
 

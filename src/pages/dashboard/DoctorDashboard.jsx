@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import logoUrl from "../../../assets/doctorprime-logo.png";
+import logoUrl from "../../assets/doctorprime-logo.png";
 
 const patients = [
   { id: "asha", name: "Asha Verma", age: 54, risk: "high", condition: "Long-term care", tone: "tone-rose", medication: "Demo medicine A", medicationStatus: "Taken", medicationDate: "Today, 8:02 AM" },
