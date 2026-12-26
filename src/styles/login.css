@@ -76,33 +76,6 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 .form-heading h1 { color: var(--ink); font-size: 25px; font-weight: 650; letter-spacing: -.55px; line-height: 1.25; margin: 0 0 8px; }
 .form-heading > p:last-child { color: var(--muted); font-size: 14px; line-height: 1.5; margin: 0; }
 
-.role-picker { display: grid; gap: 10px; grid-template-columns: 1fr 1fr; margin-bottom: 25px; }
-.role-option {
-  align-items: center;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  color: var(--ink);
-  cursor: pointer;
-  display: flex;
-  gap: 10px;
-  min-height: 66px;
-  padding: 11px 12px;
-  text-align: left;
-  transition: background .15s, border-color .15s;
-}
-.role-option:hover { border-color: #c4a8f5; }
-.role-option.is-selected { background: var(--purple-light); border-color: var(--purple); }
-.role-icon { align-items: center; background: #ede7ff; border-radius: 7px; color: #7c50d6; display: flex; flex: 0 0 auto; height: 36px; justify-content: center; width: 36px; }
-.role-option.is-selected .role-icon { background: #ddd0ff; color: var(--purple); }
-.role-icon svg { height: 20px; width: 20px; }
-.doctor-icon svg { height: 21px; width: 21px; }
-.role-copy { display: grid; gap: 3px; }
-.role-copy strong { font-size: 14px; font-weight: 650; }
-.role-copy small { color: var(--muted); font-size: 12px; white-space: nowrap; }
-.role-check { align-items: center; border: 1px solid #c9bde8; border-radius: 50%; color: transparent; display: flex; flex: 0 0 auto; font-size: 10px; height: 17px; justify-content: center; margin-left: auto; width: 17px; }
-.role-option.is-selected .role-check { background: var(--purple); border-color: var(--purple); color: #fff; }
-
 .field-label { color: #2a1f4a; display: block; font-size: 13px; font-weight: 600; margin-bottom: 8px; }
 .input-wrap { align-items: center; background: #fff; border: 1px solid #d8d0f0; border-radius: 7px; display: flex; height: 48px; padding: 0 13px; transition: border-color .15s, box-shadow .15s; }
 .input-wrap:focus-within { border-color: var(--purple); box-shadow: 0 0 0 3px rgba(94, 23, 235, .12); }
@@ -152,21 +125,12 @@ button:focus-visible, a:focus-visible, input:focus-visible {
   .sign-in-card { border-radius: 10px; padding: 27px 22px 23px; }
   .form-heading { margin-bottom: 22px; }
   .form-heading h1 { font-size: 23px; }
-  .role-picker { gap: 8px; }
-  .role-option { gap: 8px; min-height: 62px; padding: 9px 8px; }
-  .role-icon { height: 32px; width: 32px; }
-  .role-copy strong { font-size: 13px; }
-  .role-copy small { font-size: 11px; }
-  .role-check { height: 15px; width: 15px; }
   .site-footer { font-size: 11px; }
 }
 
 @media (max-width: 360px) {
   .page-shell { padding-left: 13px; padding-right: 13px; }
   .sign-in-card { padding-left: 16px; padding-right: 16px; }
-  .role-option { gap: 6px; padding-left: 6px; padding-right: 6px; }
-  .role-icon { height: 29px; width: 29px; }
-  .role-copy small { font-size: 10px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

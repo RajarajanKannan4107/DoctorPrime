@@ -8,6 +8,7 @@ import patientImportStyles from "../styles/patient-import.css?inline";
 import DoctorDashboard from "../pages/dashboard/DoctorDashboard.jsx";
 import FollowUpsPage from "../pages/dashboard/FollowUpsPage.jsx";
 import NewFollowUpPage from "../pages/dashboard/NewFollowUpPage.jsx";
+import TaskDetailPage from "../pages/dashboard/TaskDetailPage.jsx";
 import HomePage from "../pages/home/HomePage.jsx";
 import LoginPage from "../pages/auth/LoginPage.jsx";
 import PatientListPage from "../pages/patients/PatientListPage.jsx";

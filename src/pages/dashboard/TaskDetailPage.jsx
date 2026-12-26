@@ -29,12 +29,12 @@ function displayDate(ds) {
 }
 
 export default function TaskDetailPage() {
-  const { taskId } = useParams();
+  const { id } = useParams();
   const navigate = useNavigate();
   const [tasks, setTasks] = useState(loadTasks);
   const [saved, setSaved] = useState(false);
 
-  const task = tasks.find(t => t.id === taskId);
+  const task = tasks.find(t => t.id === id);
   const patient = task ? patientById.get(task.patientId) : null;
 
   function handleOutcomeSubmit(e) {
@@ -44,7 +44,7 @@ export default function TaskDetailPage() {
     const note = String(fd.get("note") || "").trim();
     if (!outcomeLabels[outcome]) return;
     const date = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short" }).format(new Date());
-    const updated = tasks.map(t => t.id === taskId
+    const updated = tasks.map(t => t.id === id
       ? { ...t, status: outcome, outcome, note, events: [...t.events, { date, text: `Outcome recorded: ${outcomeLabels[outcome]}${note ? ` — ${note}` : ""}.`, open: false }] }
       : t);
     setTasks(updated);
