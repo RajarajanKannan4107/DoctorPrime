@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import logoUrl from "../../assets/doctorprime-logo.png";
+import { authApi } from "../../services/api/index.js";
 
 function EmailIcon() {
   return <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" stroke="currentColor" strokeWidth="1.6" /><path d="m4 7 8 6 8-6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>;
@@ -19,9 +20,14 @@ function ArrowIcon() {
 }
 
 export default function LoginPage() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const redirectTo = location.state?.from || "/dashboard";
+
   const [identity, setIdentity] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [errors, setErrors] = useState({ identity: "", password: "" });
   const [message, setMessage] = useState("");
   const [messageIsError, setMessageIsError] = useState(false);
@@ -37,7 +43,7 @@ export default function LoginPage() {
     toastTimeout.current = window.setTimeout(() => setToast(""), 3000);
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
     let nextErrors = { identity: "", password: "" };
 
@@ -58,8 +64,18 @@ export default function LoginPage() {
       return;
     }
 
-    setMessage("This sign-in is a visual prototype. No credentials were sent or saved.");
+    setSubmitting(true);
+    setMessage("");
     setMessageIsError(false);
+    try {
+      await authApi.signIn({ email: identity.trim(), password });
+      navigate(redirectTo, { replace: true });
+    } catch (err) {
+      setMessage(err?.message || "Could not sign in. Please try again.");
+      setMessageIsError(true);
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   function updateIdentity(value) {
@@ -133,7 +149,9 @@ export default function LoginPage() {
             </div>
             <p className="field-error" id="password-error" aria-live="polite">{errors.password}</p>
 
-            <button className="submit-button" type="submit">Sign in</button>
+            <button className="submit-button" type="submit" disabled={submitting}>
+              {submitting ? "Signing in…" : "Sign in"}
+            </button>
             <p className={`form-message${messageIsError ? " is-error" : ""}`} id="form-message" role="status" aria-live="polite">{message}</p>
           </form>
 

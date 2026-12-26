@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { addTask, generateTaskId } from "../../services/taskStore.js";
 import { loadPatients } from "../../services/patientStore.js";
 
@@ -10,6 +10,9 @@ function displayDate(dateString) {
 
 export default function NewFollowUpPage() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const returnTo = location.state?.from || "/dashboard";
+  const initialPatientId = location.state?.patientId;
   const [patients] = useState(loadPatients);
   const [submitted, setSubmitted] = useState(false);
 
@@ -46,13 +49,13 @@ export default function NewFollowUpPage() {
     addTask(newTask);
 
     setSubmitted(true);
-    setTimeout(() => navigate("/dashboard"), 1200);
+    setTimeout(() => navigate(returnTo), 1200);
   }
 
   return (
     <div className="nfu-shell">
       <header className="nfu-header">
-        <button className="nfu-back" type="button" onClick={() => navigate("/dashboard")} aria-label="Back to dashboard">
+        <button className="nfu-back" type="button" onClick={() => navigate(returnTo)} aria-label="Back">
           <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
             <path d="M19 12H5m7-7-7 7 7 7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
@@ -69,7 +72,7 @@ export default function NewFollowUpPage() {
           <div className="nfu-success">
             <div className="nfu-success-icon">✓</div>
             <h2>Follow-up created</h2>
-            <p>Taking you back to the dashboard…</p>
+            <p>Going back…</p>
           </div>
         ) : (
           <form className="nfu-form" onSubmit={handleSubmit} noValidate>
@@ -82,7 +85,7 @@ export default function NewFollowUpPage() {
               <h2 className="nfu-section-title">Patient details</h2>
               <div className="nfu-field">
                 <label htmlFor="nfu-patient">Patient</label>
-                <select id="nfu-patient" name="patient" required defaultValue={patients[0].id}>
+                <select id="nfu-patient" name="patient" required defaultValue={initialPatientId || patients[0]?.id || ""}>
                   {patients.map((p) => (
                     <option value={p.id} key={p.id}>
                       {p.name} · {p.risk === "high" ? "High risk" : "Normal risk"}

@@ -8,6 +8,7 @@ import {
   resetDoctorProfile,
   updateDoctorProfile,
 } from "../../services/doctorStore.js";
+import { authApi } from "../../services/api/index.js";
 
 function resizeImageToDataUrl(file, maxSize = 256) {
   return new Promise((resolve, reject) => {
@@ -386,6 +387,23 @@ export default function ProfilePage() {
             </div>
           </div>
         </form>
+
+        <div className="nfu-section pf-logout-card" style={{ marginTop: 24 }}>
+          <div>
+            <strong>Sign out of DoctorPrime</strong>
+            <small>Ends your current session on this browser and returns to the sign-in screen.</small>
+          </div>
+          <button
+            className="pf-logout-btn"
+            type="button"
+            onClick={async () => {
+              await authApi.signOut();
+              navigate("/login", { replace: true });
+            }}
+          >
+            Log out
+          </button>
+        </div>
       </main>
     </div>
   );

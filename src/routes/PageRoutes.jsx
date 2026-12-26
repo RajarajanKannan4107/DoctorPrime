@@ -33,7 +33,13 @@ export function LoginRoute() {
   return <StyledPage styles={loginStyles}><LoginPage /></StyledPage>;
 }
 export function DashboardRoute() {
-  return <StyledPage styles={dashboardStyles}><DoctorDashboard /></StyledPage>;
+  return <StyledPage styles={dashboardStyles}><DoctorDashboard initialView="overview" /></StyledPage>;
+}
+export function MedicationRoute() {
+  return <StyledPage styles={dashboardStyles}><DoctorDashboard initialView="medication" /></StyledPage>;
+}
+export function ReportsRoute() {
+  return <StyledPage styles={dashboardStyles}><DoctorDashboard initialView="reports" /></StyledPage>;
 }
 export function FollowUpsRoute() {
   return <StyledPage styles={dashboardStyles}><FollowUpsPage /></StyledPage>;
