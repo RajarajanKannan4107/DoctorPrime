@@ -3,9 +3,11 @@ import homeStyles from "../styles/home.css?inline";
 import loginStyles from "../styles/login.css?inline";
 import dashboardStyles from "../styles/dashboard.css?inline";
 import whatsappStyles from "../styles/whatsapp.css?inline";
+import patientsStyles from "../styles/patients.css?inline";
 import DoctorDashboard from "../pages/dashboard/DoctorDashboard.jsx";
 import HomePage from "../pages/home/HomePage.jsx";
 import LoginPage from "../pages/auth/LoginPage.jsx";
+import PatientListPage from "../pages/patients/PatientListPage.jsx";
 import WhatsAppPage from "../pages/whatsapp/WhatsAppPage.jsx";
 
 function StyledPage({ styles, children }) {
@@ -31,4 +33,8 @@ export function DashboardRoute() {
 
 export function WhatsAppRoute() {
   return <StyledPage styles={whatsappStyles}><WhatsAppPage /></StyledPage>;
+}
+
+export function PatientsRoute() {
+  return <StyledPage styles={`${dashboardStyles}\n${patientsStyles}`}><PatientListPage /></StyledPage>;
 }

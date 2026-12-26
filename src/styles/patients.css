@@ -1,0 +1,50 @@
+.patients-page button,
+.patients-page .nav-link {
+  border-radius: 14px;
+}
+
+.patients-page .patient-card {
+  border-radius: 14px;
+}
+
+.patients-page .patient-phone {
+  color: #a89ccc;
+  display: block;
+  font-size: 9px;
+  margin-top: 6px;
+}
+
+.patients-metrics .metric-card {
+  min-height: 116px;
+}
+
+.icon-purple {
+  background: var(--purple-light);
+  color: var(--purple);
+}
+
+.dot-purple {
+  background: var(--purple);
+}
+
+.patients-result-count {
+  color: var(--muted);
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.patients-disclaimer {
+  color: var(--muted);
+  font-size: 10px;
+  margin: 18px 0 0;
+}
+
+@media (max-width: 680px) {
+  .patients-page .toolbar-card {
+    align-items: stretch;
+  }
+
+  .patients-page .patients-result-count {
+    align-self: flex-end;
+  }
+}

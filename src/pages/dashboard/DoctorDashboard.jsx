@@ -354,6 +354,11 @@ export default function DashboardPage() {
           <Link className="nav-link" to="/whatsapp"><span aria-hidden="true">W</span><span>WhatsApp demo</span></Link>
         </nav>
 
+        <p className="nav-label nav-label-spaced">PATIENTS</p>
+        <nav className="main-nav" aria-label="Patient pages">
+          <Link className="nav-link" to="/patients"><NavIcon name="patients" /><span>Patient directory</span></Link>
+        </nav>
+
         <div className="sidebar-bottom">
           <div className="privacy-note">
             <span className="privacy-icon" aria-hidden="true">✓</span>
