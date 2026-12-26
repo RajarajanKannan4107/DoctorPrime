@@ -24,7 +24,7 @@ function PatientCard({ patient }) {
         <span className={`risk-pill ${highPriority ? "risk-high" : "risk-normal"}`}>{highPriority ? "High" : "Normal"}</span>
       </div>
       <h2>{patient.name}, {patient.age}</h2>
-      <p className="patient-diagnosis">{patient.condition} · synthetic profile</p>
+      <p className="patient-diagnosis">{patient.condition} · Demo profile</p>
       <div className="patient-card-detail"><span>Patient ID</span><strong>{patient.id}</strong></div>
       <div className="patient-next">Next visit · {patient.nextVisit}</div>
       <small className="patient-phone">{patient.phone}</small>
@@ -65,7 +65,7 @@ export default function PatientListPage() {
         <div className="sidebar-bottom">
           <div className="privacy-note">
             <span className="privacy-icon" aria-hidden="true">✓</span>
-            <div><strong>Privacy first</strong><span>Synthetic demo records</span></div>
+            <div><strong>Privacy first</strong><span>Demo records</span></div>
           </div>
         </div>
       </aside>
@@ -82,7 +82,7 @@ export default function PatientListPage() {
             <span /><span /><span />
           </button>
           <div className="breadcrumbs"><span>Demo Clinic</span><span className="crumb-slash">/</span><strong>Patients</strong></div>
-          <div className="topbar-actions"><span className="demo-badge"><span /> SYNTHETIC DATA</span></div>
+          <div className="topbar-actions"><span className="demo-badge"><span /> DEMO DATA</span></div>
         </header>
 
         <div className="page-wrap">
@@ -90,7 +90,7 @@ export default function PatientListPage() {
             <div>
               <p className="eyebrow">PATIENT RECORDS</p>
               <h1>Patient directory</h1>
-              <p className="page-subtitle">Search and review synthetic patient records for the demo clinic.</p>
+              <p className="page-subtitle">Search and review demo patient records for the clinic.</p>
             </div>
           </div>
 
@@ -98,7 +98,7 @@ export default function PatientListPage() {
             <article className="metric-card">
               <div className="metric-top"><span>Active records</span><span className="metric-icon icon-purple">P</span></div>
               <div className="metric-value">{patients.length}</div>
-              <div className="metric-foot"><span className="status-dot dot-purple" />Synthetic demo patients</div>
+              <div className="metric-foot"><span className="status-dot dot-purple" />Demo patients</div>
             </article>
             <article className="metric-card metric-card-tint">
               <div className="metric-top"><span>High priority</span><span className="metric-icon icon-coral">!</span></div>
@@ -144,10 +144,10 @@ export default function PatientListPage() {
               {visiblePatients.map((patient) => <PatientCard key={patient.id} patient={patient} />)}
             </section>
           ) : (
-            <div className="empty-state"><span>⌕</span><strong>No demo patients found</strong><p>Try another name, patient ID, phone number, or priority.</p></div>
+            <div className="empty-state"><span>⌕</span><strong>No patients found</strong><p>Try another name, patient ID, phone number, or priority.</p></div>
           )}
 
-          <p className="patients-disclaimer">Fictional demo records only. Do not enter real patient information.</p>
+          <p className="patients-disclaimer">Do not enter real patient information.</p>
         </div>
       </main>
     </div>

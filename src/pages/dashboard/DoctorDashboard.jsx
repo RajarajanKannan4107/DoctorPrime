@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import logoUrl from "../../assets/doctorprime-logo.png";
+import { loadTasks, saveTasks } from "../../services/taskStore.js";
 
 const patients = [
   { id: "asha", name: "Asha Verma", age: 54, risk: "high", condition: "Long-term care", tone: "tone-rose", medication: "Demo medicine A", medicationStatus: "Taken", medicationDate: "Today, 8:02 AM" },
@@ -9,15 +10,6 @@ const patients = [
   { id: "john", name: "John D'Souza", age: 58, risk: "normal", condition: "Long-term care", tone: "tone-gold", medication: "Demo medicine D", medicationStatus: "Not taken", medicationDate: "Dec 24, 8:12 PM" },
   { id: "kavya", name: "Kavya Shah", age: 43, risk: "high", condition: "Long-term care", tone: "tone-rose", medication: "Demo medicine E", medicationStatus: "Taken", medicationDate: "Dec 24, 8:03 AM" },
   { id: "dev", name: "Dev Menon", age: 66, risk: "normal", condition: "Routine follow-up", tone: "tone-blue", medication: "Demo medicine F", medicationStatus: "No reply", medicationDate: "Dec 23, 8:00 PM" },
-];
-
-const initialTasks = [
-  { id: "task-asha", patientId: "asha", dueDate: "2026-12-20", reason: "Routine follow-up", owner: "Neha", status: "unreachable", events: [{ date: "Dec 20", text: "Follow-up date passed. Task assigned to Neha.", open: true }, { date: "Dec 21", text: "Call attempt recorded: patient unreachable.", open: false }] },
-  { id: "task-ravi", patientId: "ravi", dueDate: "2026-12-21", reason: "Care check-in", owner: "Neha", status: "callback", events: [{ date: "Dec 21", text: "Follow-up date passed. Task assigned to Neha.", open: true }, { date: "Dec 22", text: "Patient asked for a callback.", open: false }] },
-  { id: "task-meena", patientId: "meena", dueDate: "2026-12-22", reason: "Routine follow-up", owner: "Amit", status: "rescheduled", outcome: "rescheduled", events: [{ date: "Dec 22", text: "Follow-up date passed. Task assigned to Amit.", open: false }, { date: "Dec 23", text: "Visit rescheduled with the clinic team.", open: false }] },
-  { id: "task-john", patientId: "john", dueDate: "2026-12-23", reason: "Care check-in", owner: "Amit", status: "no_reply", events: [{ date: "Dec 23", text: "Follow-up date passed. Task assigned to Amit.", open: true }, { date: "Dec 24", text: "No reply recorded yet.", open: true }] },
-  { id: "task-kavya", patientId: "kavya", dueDate: "2026-12-24", reason: "Routine follow-up", owner: "Neha", status: "confirmed", outcome: "confirmed", events: [{ date: "Dec 24", text: "Follow-up date passed. Task assigned to Neha.", open: false }, { date: "Dec 25", text: "Visit confirmed with the clinic team.", open: false }] },
-  { id: "task-dev", patientId: "dev", dueDate: "2026-12-26", reason: "Care check-in", owner: "Amit", status: "rescheduled", outcome: "rescheduled", events: [{ date: "Dec 26", text: "Follow-up date passed. Task assigned to Amit.", open: false }, { date: "Dec 26", text: "New time agreed with the clinic team.", open: false }] },
 ];
 
 const outcomeLabels = {
@@ -122,8 +114,10 @@ function EmptyState({ title, description, icon = "✓" }) {
   return <div className="empty-state"><span>{icon}</span><strong>{title}</strong><p>{description}</p></div>;
 }
 
+
 export default function DashboardPage() {
-  const [tasks, setTasks] = useState(() => initialTasks.map((task) => ({ ...task, events: [...task.events] })));
+  const navigate = useNavigate();
+  const [tasks, setTasks] = useState(loadTasks);
   const [view, setView] = useState("overview");
   const [filter, setFilter] = useState("open");
   const [queueSearch, setQueueSearch] = useState("");
@@ -168,6 +162,10 @@ export default function DashboardPage() {
   }, [patientSearch]);
 
   useEffect(() => {
+    saveTasks(tasks);
+  }, [tasks]);
+
+  useEffect(() => {
     const dialog = followupDialogRef.current;
     if (!dialog) return;
     if (followupOpen && !dialog.open) dialog.showModal();
@@ -186,6 +184,13 @@ export default function DashboardPage() {
     const timeout = window.setTimeout(() => setToast(null), 2800);
     return () => window.clearTimeout(timeout);
   }, [toast]);
+
+  // Re-sync from localStorage when user navigates back to this page
+  useEffect(() => {
+    function onFocus() { setTasks(loadTasks()); }
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, []);
 
   function notify(message, isError = false) {
     setToast({ id: Date.now(), message, isError });
@@ -391,7 +396,7 @@ export default function DashboardPage() {
           <section className={`view-panel${view === "overview" ? " is-visible" : ""}`} aria-labelledby="page-title">
             <div className="page-heading">
               <div><p className="eyebrow">{todayLabel}</p><h1 id="page-title">Good morning, Neha <span className="wave">✳</span></h1><p className="page-subtitle">Here’s what needs your attention today.</p></div>
-              <button className="button button-primary" type="button" onClick={() => setFollowupOpen(true)}><span className="button-plus">+</span> New follow-up</button>
+              <button className="button button-primary" type="button" onClick={() => navigate("/new-followup")}><span className="button-plus">+</span> New follow-up</button>
             </div>
 
             <div className="metric-grid" aria-label="Clinic follow-up summary">
@@ -425,7 +430,7 @@ export default function DashboardPage() {
                     })
                     : <EmptyState title="All caught up" description="No open follow-ups right now." />}
                 </div>
-                <button className="queue-add" type="button" onClick={() => setFollowupOpen(true)}><span>+</span> Add a follow-up</button>
+                <button className="queue-add" type="button" onClick={() => navigate("/new-followup")}><span>+</span> Add a follow-up</button>
               </section>
 
               <section className="content-card day-card">
@@ -467,7 +472,7 @@ export default function DashboardPage() {
           <section className={`view-panel${view === "followups" ? " is-visible" : ""}`} aria-labelledby="followups-title">
             <div className="page-heading">
               <div><p className="eyebrow">THE RECOVERY QUEUE</p><h1 id="followups-title">Follow-ups</h1><p className="page-subtitle">Every missed visit has a next step and an owner.</p></div>
-              <button className="button button-primary" type="button" onClick={() => setFollowupOpen(true)}><span className="button-plus">+</span> New follow-up</button>
+              <button className="button button-primary" type="button" onClick={() => navigate("/new-followup")}><span className="button-plus">+</span> New follow-up</button>
             </div>
             <div className="toolbar-card">
               <label className="search-box"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 4.5 4.5" /></svg><input id="queue-search" type="search" value={queueSearch} onChange={(event) => setQueueSearch(event.target.value)} placeholder="Search patient or reason" autoComplete="off" /></label>
@@ -486,7 +491,7 @@ export default function DashboardPage() {
           </section>
 
           <section className={`view-panel${view === "patients" ? " is-visible" : ""}`} aria-labelledby="patients-title">
-            <div className="page-heading"><div><p className="eyebrow">YOUR CARE ROSTER</p><h1 id="patients-title">Patients</h1><p className="page-subtitle">A clear view of the people your team is following up with.</p></div><button className="button button-primary" type="button" onClick={() => setFollowupOpen(true)}><span className="button-plus">+</span> New follow-up</button></div>
+            <div className="page-heading"><div><p className="eyebrow">YOUR CARE ROSTER</p><h1 id="patients-title">Patients</h1><p className="page-subtitle">A clear view of the people your team is following up with.</p></div><button className="button button-primary" type="button" onClick={() => navigate("/new-followup")}><span className="button-plus">+</span> New follow-up</button></div>
             <div className="toolbar-card"><label className="search-box"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 4.5 4.5" /></svg><input id="patient-search" type="search" value={patientSearch} onChange={(event) => setPatientSearch(event.target.value)} placeholder="Search demo patients" autoComplete="off" /></label><span className="roster-count" id="roster-count">{visiblePatients.length} demo patient{visiblePatients.length === 1 ? "" : "s"}</span></div>
             <div className="patient-grid" id="patient-grid">{visiblePatients.length ? visiblePatients.map(renderPatientCard) : <EmptyState icon="⌕" title="No demo patients found" description="Try another name." />}</div>
             <p className="prototype-footnote">Synthetic data only. This demo is not connected to a clinic record system.</p>

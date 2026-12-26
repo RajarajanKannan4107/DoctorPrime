@@ -6,6 +6,7 @@ import whatsappStyles from "../styles/whatsapp.css?inline";
 import patientsStyles from "../styles/patients.css?inline";
 import patientImportStyles from "../styles/patient-import.css?inline";
 import DoctorDashboard from "../pages/dashboard/DoctorDashboard.jsx";
+import NewFollowUpPage from "../pages/dashboard/NewFollowUpPage.jsx";
 import HomePage from "../pages/home/HomePage.jsx";
 import LoginPage from "../pages/auth/LoginPage.jsx";
 import PatientListPage from "../pages/patients/PatientListPage.jsx";
@@ -43,4 +44,8 @@ export function PatientsRoute() {
 
 export function PatientImportRoute() {
   return <StyledPage styles={`${dashboardStyles}\n${patientsStyles}\n${patientImportStyles}`}><PatientImportPage /></StyledPage>;
+}
+
+export function NewFollowUpRoute() {
+  return <StyledPage styles={dashboardStyles}><NewFollowUpPage /></StyledPage>;
 }
