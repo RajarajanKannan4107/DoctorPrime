@@ -1,7 +1,7 @@
 import React, { useEffect } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Toaster } from "react-hot-toast";
-import { DashboardRoute, HomeRoute, LoginRoute, PatientsRoute, WhatsAppRoute } from "./routes/PageRoutes.jsx";
+import { DashboardRoute, HomeRoute, LoginRoute, PatientImportRoute, PatientsRoute, WhatsAppRoute } from "./routes/PageRoutes.jsx";
 import ErrorBoundary from "./components/ErrorBoundary.jsx";
 
 const pageTitles = {
@@ -10,6 +10,7 @@ const pageTitles = {
   "/whatsapp": "WhatsApp demo — DoctorPrime",
   "/dashboard": "DoctorPrime — Clinic dashboard",
   "/patients": "Patients — DoctorPrime",
+  "/patients/import": "Import patients — DoctorPrime",
 };
 
 export default function App() {
@@ -27,6 +28,7 @@ export default function App() {
           <Route path="/login" element={<LoginRoute />} />
           <Route path="/whatsapp" element={<WhatsAppRoute />} />
           <Route path="/dashboard" element={<DashboardRoute />} />
+          <Route path="/patients/import" element={<PatientImportRoute />} />
           <Route path="/patients" element={<PatientsRoute />} />
           <Route path="/login.html" element={<Navigate to="/login" replace />} />
           <Route path="/dashboard.html" element={<Navigate to="/dashboard" replace />} />
