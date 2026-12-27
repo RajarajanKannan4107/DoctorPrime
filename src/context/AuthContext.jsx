@@ -85,13 +85,15 @@ export function AuthProvider({ children }) {
       }
     });
 
-    const { data: subscription } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    const { data: subscription } = supabase.auth.onAuthStateChange((event, nextSession) => {
       setSession(nextSession);
-      setLoading(true);
+      if (event === "SIGNED_OUT" || event === "SIGNED_IN" || event === "INITIAL_SESSION") setLoading(true);
       setError("");
       resolveRole(nextSession)
         .catch((err) => setError(err.message || "Unable to resolve your clinic role."))
-        .finally(() => setLoading(false));
+        .finally(() => {
+          if (event === "SIGNED_OUT" || event === "SIGNED_IN" || event === "INITIAL_SESSION") setLoading(false);
+        });
     });
 
     return () => {

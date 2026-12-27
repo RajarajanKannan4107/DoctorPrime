@@ -3,16 +3,20 @@
   color: #151329;
   font-family: "DM Sans", "Segoe UI", sans-serif;
   min-height: 100vh;
-  padding: 22px clamp(18px, 5vw, 64px) 48px;
+  padding: 0;
 }
 
 .whatsapp-header {
   align-items: center;
   display: flex;
   justify-content: space-between;
-  margin: 0 auto;
-  max-width: 1120px;
-  min-height: 48px;
+  margin: 0;
+  max-width: none;
+  min-height: 72px;
+  padding: 0 42px;
+  background: rgba(255,255,255,.92);
+  border-bottom: 1px solid #e8e0f8;
+  backdrop-filter: blur(14px);
 }
 
 .whatsapp-brand {
@@ -43,8 +47,9 @@
 }
 
 .whatsapp-content {
-  margin: 74px auto 0;
-  max-width: 640px;
+  margin: 48px auto 0;
+  max-width: 760px;
+  padding: 0 24px 48px;
 }
 
 .whatsapp-eyebrow {
@@ -74,9 +79,9 @@
 .whatsapp-card {
   background: #fff;
   border: 1px solid #ddd5f8;
-  border-radius: 14px;
-  box-shadow: 0 12px 34px rgba(94, 23, 235, .08);
-  padding: 26px;
+  border-radius: 16px;
+  box-shadow: 0 18px 45px rgba(94, 23, 235, .10);
+  padding: 32px;
 }
 
 .whatsapp-card-heading {
@@ -84,6 +89,21 @@
   display: flex;
   gap: 13px;
   margin-bottom: 25px;
+}
+
+.whatsapp-demo-tag {
+  align-items: center;
+  background: #f3efff;
+  border: 1px solid #ddd5f8;
+  border-radius: 999px;
+  color: #5e17eb;
+  display: inline-flex;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: .4px;
+  margin-left: 2px;
+  padding: 5px 8px;
+  text-transform: uppercase;
 }
 
 .whatsapp-icon {
@@ -176,6 +196,91 @@
 
 .whatsapp-button-secondary:hover {
   background: #ddd5ff;
+}
+
+.whatsapp-status-loading {
+  align-items: center;
+  border: 1px solid #e8e0f8;
+  border-radius: 12px;
+  display: flex;
+  gap: 14px;
+  min-height: 92px;
+  padding: 18px;
+}
+
+.whatsapp-status-loading strong,
+.whatsapp-status-loading p {
+  display: block;
+  margin: 0;
+}
+
+.whatsapp-status-loading p {
+  color: #7b72a8;
+  margin-top: 5px;
+}
+
+.whatsapp-status-spinner {
+  border: 3px solid #ede7ff;
+  border-right-color: #5e17eb;
+  border-radius: 50%;
+  height: 28px;
+  width: 28px;
+  animation: whatsapp-spin .8s linear infinite;
+}
+
+@keyframes whatsapp-spin {
+  to { transform: rotate(360deg); }
+}
+
+.whatsapp-page .empty-state {
+  background: #fdfbff;
+  border: 1px solid #e8e0f8;
+  border-radius: 12px;
+  margin: 0;
+  min-height: 190px;
+  padding: 28px;
+}
+
+.whatsapp-page .empty-state strong {
+  font-size: 17px;
+}
+
+.whatsapp-page .empty-state p {
+  max-width: 420px;
+}
+
+.whatsapp-page .whatsapp-button-primary {
+  max-width: 260px;
+  margin: 18px auto 0;
+}
+
+.whatsapp-page .whatsapp-button-secondary {
+  margin-top: 12px;
+}
+
+@media (max-width: 600px) {
+  .whatsapp-header {
+    min-height: 64px;
+    padding: 0 18px;
+  }
+
+  .whatsapp-content {
+    margin-top: 24px;
+    padding: 0 14px 32px;
+  }
+
+  .whatsapp-card {
+    border-radius: 12px;
+    padding: 20px;
+  }
+
+  .whatsapp-card-heading {
+    align-items: flex-start;
+  }
+
+  .whatsapp-content h1 {
+    font-size: 30px;
+  }
 }
 
 .whatsapp-error {
