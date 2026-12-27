@@ -1,13 +1,14 @@
 import React, { useEffect } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Toaster } from "react-hot-toast";
-import { DashboardRoute, FollowUpsRoute, HomeRoute, LoginRoute, NewFollowUpRoute, NewPatientRoute, PatientImportRoute, PatientsRoute, ProfileRoute, TaskDetailRoute, WhatsAppRoute } from "./routes/PageRoutes.jsx";
+import { DashboardRoute, FollowUpsRoute, ForClinicsRoute, HomeRoute, LoginRoute, NewFollowUpRoute, NewPatientRoute, PatientImportRoute, PatientsRoute, ProfileRoute, TaskDetailRoute, WhatsAppRoute } from "./routes/PageRoutes.jsx";
 import ErrorBoundary from "./components/ErrorBoundary.jsx";
 
 const pageTitles = {
   "/": "DoctorPrime — Follow-ups, followed through",
   "/login": "Sign in — DoctorPrime",
   "/whatsapp": "WhatsApp demo — DoctorPrime",
+  "/for-clinics": "For clinics — DoctorPrime",
   "/dashboard": "DoctorPrime — Clinic dashboard",
   "/patients/import": "Import patients — DoctorPrime",
   "/patients/new": "New patient — DoctorPrime",
@@ -30,6 +31,7 @@ export default function App() {
           <Route path="/" element={<HomeRoute />} />
           <Route path="/login" element={<LoginRoute />} />
           <Route path="/whatsapp" element={<WhatsAppRoute />} />
+          <Route path="/for-clinics" element={<ForClinicsRoute />} />
           <Route path="/dashboard" element={<DashboardRoute />} />
           <Route path="/followups" element={<FollowUpsRoute />} />
           <Route path="/patient/:id" element={<TaskDetailRoute />} />
