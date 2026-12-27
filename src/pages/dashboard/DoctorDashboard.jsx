@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import logoUrl from "../../assets/doctorprime-logo.png";
 import { loadTasks, saveTasks } from "../../services/taskStore.js";
 import { loadPatients } from "../../services/patientStore.js";
@@ -110,12 +110,13 @@ function EmptyState({ title, description, icon = "✓" }) {
 
 
 export default function DashboardPage() {
+  const location = useLocation();
   const navigate = useNavigate();
   const [activeDoctor, setActiveDoctor] = useState(loadSelectedDoctor);
   const [patients, setPatients] = useState(loadPatients);
   const patientById = useMemo(() => new Map(patients.map((patient) => [patient.id, patient])), [patients]);
   const [tasks, setTasks] = useState(loadTasks);
-  const [view, setView] = useState("overview");
+  const [view, setView] = useState(location.state?.view === "reports" ? "reports" : "overview");
   const [filter, setFilter] = useState("open");
   const [queueSearch, setQueueSearch] = useState("");
   const [patientSearch, setPatientSearch] = useState("");
@@ -365,7 +366,7 @@ export default function DashboardPage() {
 
         <p className="nav-label">WORKSPACE</p>
         <nav className="main-nav" aria-label="Main navigation">
-          {["overview", "followups", "medication"].map((name) => (
+          {["overview", "followups", "medication", "reports"].map((name) => (
             <button className={`nav-link${view === name ? " is-active" : ""}`} key={name} type="button" onClick={() => name === "followups" ? navigate("/followups") : changeView(name)}>
               <NavIcon name={name} />
               <span>{name === "followups" ? "Follow-ups" : name[0].toUpperCase() + name.slice(1)}</span>
@@ -374,17 +375,14 @@ export default function DashboardPage() {
           ))}
         </nav>
 
-        <p className="nav-label nav-label-spaced">INSIGHTS</p>
-        <nav className="main-nav" aria-label="Insights navigation">
-          <button className={`nav-link${view === "reports" ? " is-active" : ""}`} type="button" onClick={() => changeView("reports")}>
-            <NavIcon name="reports" /><span>Reports</span>
-          </button>
-          <Link className="nav-link" to="/whatsapp"><span aria-hidden="true">W</span><span>WhatsApp demo</span></Link>
-        </nav>
-
         <p className="nav-label nav-label-spaced">PATIENTS</p>
         <nav className="main-nav" aria-label="Patient pages">
           <Link className="nav-link" to="/patients"><NavIcon name="patients" /><span>Patient directory</span></Link>
+        </nav>
+
+        <p className="nav-label nav-label-spaced">DEMO</p>
+        <nav className="main-nav" aria-label="Demo pages">
+          <Link className="nav-link" to="/clinic-demo"><span aria-hidden="true">✦</span><span>Clinic demo</span></Link>
         </nav>
 
         <div className="sidebar-bottom">
@@ -451,7 +449,7 @@ export default function DashboardPage() {
             <div className="metric-grid" aria-label="Clinic follow-up summary">
               <MetricCard label="Missed visits" icon="!" iconClass="icon-coral" value={openTasks.length} foot="Need an owner today" dotClass="dot-coral" />
               <MetricCard label="Recovered" icon="↗" iconClass="icon-green" value={recoveredTasks.length} foot="Outcome recorded" dotClass="dot-green" />
-              <MetricCard label="Open tasks" icon="☷" iconClass="icon-blue" value={openTasks.length} foot="Across your care team" dotClass="dot-blue" />
+              <MetricCard label="Open tasks" icon="☷" iconClass="icon-purple" value={openTasks.length} foot="Across your care team" dotClass="dot-purple" />
               <MetricCard label="High risk" icon="⌁" iconClass="icon-amber" value={highRiskTasks.length} foot="Prioritised in the queue" dotClass="dot-amber" tinted />
             </div>
 
@@ -591,7 +589,7 @@ export default function DashboardPage() {
           <section className={`view-panel${view === "reports" ? " is-visible" : ""}`} aria-labelledby="reports-title">
             <div className="page-heading"><div><p className="eyebrow">A BETTER PICTURE OF FOLLOW-THROUGH</p><h1 id="reports-title">Reports</h1><p className="page-subtitle">See what’s being recovered and where your team can step in.</p></div><span className="date-pill">LAST 7 DAYS</span></div>
             <div className="metric-grid report-metrics">
-              <MetricCard label="Follow-ups created" icon="＋" iconClass="icon-blue" value={tasks.length} foot="In this demo period" dotClass="dot-blue" />
+              <MetricCard label="Follow-ups created" icon="＋" iconClass="icon-purple" value={tasks.length} foot="In this demo period" dotClass="dot-purple" />
               <MetricCard label="Outcomes recorded" icon="✓" iconClass="icon-green" value={recoveredTasks.length} foot="Closed-loop follow-through" dotClass="dot-green" />
               <MetricCard label="Still open" icon="↗" iconClass="icon-amber" value={openTasks.length} foot="Needs a next step" dotClass="dot-amber" />
               <MetricCard label="High-risk open" icon="!" iconClass="icon-coral" value={highRiskTasks.length} foot="Prioritised for your team" dotClass="dot-coral" />

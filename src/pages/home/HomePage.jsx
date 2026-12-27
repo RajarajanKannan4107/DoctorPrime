@@ -70,11 +70,11 @@ export default function HomePage() {
           <nav className="main-nav" aria-label="Main navigation">
             <a className="is-active" href="#clinic-search">Find a clinic</a>
             <a href="#how-it-works">Follow-ups</a>
-            <a href="#for-clinics">For clinics</a>
+            <Link to="/for-clinics">For clinics</Link>
           </nav>
           <div className="header-actions">
             <Link className="sign-in-link" to="/login">Sign in</Link>
-            <Link className="button button-small" to="/dashboard">Clinic demo</Link>
+            <Link className="button button-small" to="/clinic-demo">Clinic demo</Link>
           </div>
         </div>
       </header>

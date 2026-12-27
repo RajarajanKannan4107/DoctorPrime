@@ -3,15 +3,20 @@ const DOCTORS_KEY = "dp_doctors_v1";
 
 export const AVATAR_COLOR_OPTIONS = [
   { id: "purple", label: "Purple", bg: "#ede7ff", fg: "#5e17eb" },
-  { id: "blue", label: "Blue", bg: "#e6f0ff", fg: "#2563eb" },
   { id: "rose", label: "Rose", bg: "#fde8f0", fg: "#c0266a" },
   { id: "emerald", label: "Emerald", bg: "#e3f8ee", fg: "#0f766e" },
   { id: "amber", label: "Amber", bg: "#fef3c7", fg: "#b45309" },
   { id: "slate", label: "Slate", bg: "#e9edf5", fg: "#334155" },
 ];
 
+export function normalizeAvatarColor(colorId) {
+  if (colorId === "blue") return "purple";
+  return AVATAR_COLOR_OPTIONS.some((color) => color.id === colorId) ? colorId : "purple";
+}
+
 export function getAvatarColors(colorId) {
-  return AVATAR_COLOR_OPTIONS.find((c) => c.id === colorId) || AVATAR_COLOR_OPTIONS[0];
+  const normalizedColor = normalizeAvatarColor(colorId);
+  return AVATAR_COLOR_OPTIONS.find((color) => color.id === normalizedColor);
 }
 
 export function computeInitials(name = "") {
@@ -55,7 +60,7 @@ export const defaultDoctors = [
     regNumber: "MCI-51034",
     hours: "Mon–Fri, 10:00 AM – 7:00 PM",
     bio: "Internal medicine specialist coordinating post-visit recovery and long-term care plans.",
-    avatarColor: "blue",
+    avatarColor: "purple",
     avatarUrl: "",
     prefs: { emailDigest: true, prioritizeHighRisk: true },
   },

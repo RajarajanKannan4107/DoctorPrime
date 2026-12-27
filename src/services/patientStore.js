@@ -1,6 +1,6 @@
 const PATIENTS_KEY = "dp_patients_v1";
 
-const avatarTones = ["tone-rose", "tone-blue", "tone-gold", ""];
+const avatarTones = ["tone-rose", "tone-purple", "tone-gold", ""];
 
 export function generatePatientId() {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -48,7 +48,7 @@ export const initialPatients = [
     condition: "Long-term care",
     phone: "+91 98765 01058",
     nextVisit: "29 Dec 2026",
-    tone: "tone-blue",
+    tone: "tone-purple",
     medication: "Demo medicine B",
     medicationStatus: "No reply",
     medicationDate: "Yesterday, 8:00 PM",
@@ -108,7 +108,7 @@ export const initialPatients = [
     condition: "Routine follow-up",
     phone: "+91 98765 01104",
     nextVisit: "11 Jan 2027",
-    tone: "tone-blue",
+    tone: "tone-purple",
     medication: "Demo medicine F",
     medicationStatus: "No reply",
     medicationDate: "Dec 23, 8:00 PM",
