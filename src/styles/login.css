@@ -136,3 +136,45 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; }
 }
+
+.sign-in-card form {
+  display: grid;
+  gap: 16px;
+}
+
+.sign-in-card .nfu-field {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+
+.sign-in-card .nfu-field label {
+  color: #2a1f4a;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.sign-in-card .nfu-field input {
+  width: 100%;
+  height: 48px;
+  border: 1px solid #d8d0f0;
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+  padding: 0 14px;
+}
+
+.sign-in-card .nfu-field input:focus {
+  border-color: var(--purple);
+  box-shadow: 0 0 0 3px rgba(94, 23, 235, .12);
+  outline: 0;
+}
+
+.sign-in-card .submit-button {
+  margin-top: 4px;
+}
+
+.sign-in-card .forgot-link {
+  justify-self: center;
+  margin: 2px 0 0;
+}

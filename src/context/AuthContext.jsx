@@ -100,14 +100,26 @@ export function AuthProvider({ children }) {
     };
   }, []);
 
-  async function signInWithGoogle() {
+  async function signInWithEmailPassword(email, password) {
     setError("");
     const supabase = requireSupabase();
-    const { error: signInError } = await supabase.auth.signInWithOAuth({
-      provider: "google",
-      options: { redirectTo: `${window.location.origin}/dashboard` },
+    const { data, error: signInError } = await supabase.auth.signInWithPassword({
+      email,
+      password,
     });
     if (signInError) setError(signInError.message);
+    return data;
+  }
+
+  async function signUpWithEmailPassword(email, password) {
+    setError("");
+    const supabase = requireSupabase();
+    const { data, error: signUpError } = await supabase.auth.signUp({
+      email,
+      password,
+    });
+    if (signUpError) throw signUpError;
+    return data;
   }
 
   async function createDoctorProfile(fullName, clinicName) {
@@ -148,7 +160,8 @@ export function AuthProvider({ children }) {
     profile,
     loading,
     error,
-    signInWithGoogle,
+    signInWithEmailPassword,
+    signUpWithEmailPassword,
     createDoctorProfile,
     refreshRole,
     signOut,

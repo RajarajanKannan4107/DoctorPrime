@@ -11,9 +11,13 @@ export default function LoginPage() {
     role,
     loading,
     error,
-    signInWithGoogle,
+    signInWithEmailPassword,
+    signUpWithEmailPassword,
     createDoctorProfile,
   } = useAuth();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [mode, setMode] = useState("sign-in");
   const [fullName, setFullName] = useState("");
   const [clinicName, setClinicName] = useState("");
   const [formError, setFormError] = useState("");
@@ -33,13 +37,36 @@ export default function LoginPage() {
       setFormError("Enter your full name and clinic name.");
       return;
     }
-
     setSubmitting(true);
     setFormError("");
     try {
       await createDoctorProfile(name, clinic);
     } catch (err) {
       setFormError(err.message || "Unable to create your doctor profile.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleEmailSubmit(event) {
+    event.preventDefault();
+    setFormError("");
+    const normalizedEmail = email.trim();
+    if (!normalizedEmail || password.length < 6) {
+      setFormError("Enter a valid email and a password of at least 6 characters.");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      if (mode === "sign-up") {
+        await signUpWithEmailPassword(normalizedEmail, password);
+        setFormError("Check your email to confirm the account, then sign in.");
+      } else {
+        await signInWithEmailPassword(normalizedEmail, password);
+      }
+    } catch (err) {
+      setFormError(err.message || "Unable to authenticate.");
     } finally {
       setSubmitting(false);
     }
@@ -58,7 +85,7 @@ export default function LoginPage() {
           <div className="form-heading">
             <p className="eyebrow">DOCTORPRIME PORTAL</p>
             <h1 id="page-title">Sign in to your account</h1>
-            <p>Sign in with your clinic Google account.</p>
+            <p>Sign in with your clinic account.</p>
           </div>
 
           {loading ? (
@@ -96,10 +123,47 @@ export default function LoginPage() {
             </form>
           ) : (
             <>
-              <button className="submit-button" type="button" onClick={signInWithGoogle}>
-                Continue with Google
+              <form onSubmit={handleEmailSubmit} noValidate>
+                <div className="nfu-field">
+                  <label htmlFor="login-email">Email address</label>
+                  <input
+                    id="login-email"
+                    type="email"
+                    autoComplete="email"
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
+                    required
+                  />
+                </div>
+                <div className="nfu-field">
+                  <label htmlFor="login-password">Password</label>
+                  <input
+                    id="login-password"
+                    type="password"
+                    autoComplete={mode === "sign-in" ? "current-password" : "new-password"}
+                    minLength={6}
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    required
+                  />
+                </div>
+                <button className="submit-button" type="submit" disabled={submitting}>
+                  {submitting ? "Please wait…" : mode === "sign-in" ? "Sign in" : "Create account"}
+                </button>
+              </form>
+              <button
+                className="forgot-link"
+                type="button"
+                onClick={() => {
+                  setMode((current) => current === "sign-in" ? "sign-up" : "sign-in");
+                  setFormError("");
+                }}
+              >
+                {mode === "sign-in" ? "Create an account" : "Already have an account? Sign in"}
               </button>
-              {error && <p className="form-message is-error" role="alert">{error}</p>}
+              {(formError || error) && (
+                <p className="form-message is-error" role="alert">{formError || error}</p>
+              )}
             </>
           )}
         </section>
