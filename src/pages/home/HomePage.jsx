@@ -74,7 +74,7 @@ export default function HomePage() {
           </nav>
           <div className="header-actions">
             <Link className="sign-in-link" to="/login">Sign in</Link>
-            <Link className="button button-small" to="/dashboard">Clinic demo</Link>
+            <Link className="button button-small" to="/clinic-demo">Clinic demo</Link>
           </div>
         </div>
       </header>

@@ -49,9 +49,10 @@ export default function PatientListPage() {
         <p className="nav-label">CLINIC WORKSPACE</p>
         <nav className="main-nav" aria-label="Clinic workspace">
           <Link className="nav-link" to="/dashboard"><span aria-hidden="true">▦</span><span>Dashboard</span></Link>
+          <Link className="nav-link" to="/dashboard" state={{ view: "reports" }}><span aria-hidden="true">▤</span><span>Reports</span></Link>
           <Link aria-current="page" className="nav-link is-active" to="/patients"><span aria-hidden="true">♙</span><span>Patient directory</span></Link>
           <Link className="nav-link" to="/patients/import"><span aria-hidden="true">⇧</span><span>Import CSV</span></Link>
-          <Link className="nav-link" to="/whatsapp"><span aria-hidden="true">W</span><span>WhatsApp demo</span></Link>
+          <Link className="nav-link" to="/clinic-demo"><span aria-hidden="true">✦</span><span>Clinic demo</span></Link>
         </nav>
         <div className="sidebar-bottom">
           <div className="privacy-note">
@@ -105,7 +106,7 @@ export default function PatientListPage() {
               <div className="metric-foot"><span className="status-dot dot-coral" />Needs closer follow-up</div>
             </article>
             <article className="metric-card">
-              <div className="metric-top"><span>Data status</span><span className="metric-icon icon-blue">D</span></div>
+              <div className="metric-top"><span>Data status</span><span className="metric-icon icon-purple">D</span></div>
               <div className="metric-value">Demo</div>
               <div className="metric-foot"><span className="status-dot dot-purple" />Not saved to a backend</div>
             </article>

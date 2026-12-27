@@ -6,6 +6,7 @@ import whatsappStyles from "../styles/whatsapp.css?inline";
 import patientsStyles from "../styles/patients.css?inline";
 import patientImportStyles from "../styles/patient-import.css?inline";
 import forClinicsStyles from "../styles/for-clinics.css?inline";
+import clinicDemoStyles from "../styles/clinic-demo.css?inline";
 import DoctorDashboard from "../pages/dashboard/DoctorDashboard.jsx";
 import FollowUpsPage from "../pages/dashboard/FollowUpsPage.jsx";
 import NewFollowUpPage from "../pages/dashboard/NewFollowUpPage.jsx";
@@ -18,6 +19,7 @@ import NewPatientPage from "../pages/patients/NewPatientPage.jsx";
 import ProfilePage from "../pages/profile/ProfilePage.jsx";
 import WhatsAppPage from "../pages/whatsapp/WhatsAppPage.jsx";
 import ForClinicsPage from "../pages/clinics/ForClinicsPage.jsx";
+import ClinicDemoPage from "../pages/clinics/ClinicDemoPage.jsx";
 
 function StyledPage({ styles, children }) {
   return (
@@ -33,6 +35,9 @@ export function HomeRoute() {
 }
 export function ForClinicsRoute() {
   return <StyledPage styles={`${homeStyles}\n${forClinicsStyles}`}><ForClinicsPage /></StyledPage>;
+}
+export function ClinicDemoRoute() {
+  return <StyledPage styles={`${homeStyles}\n${clinicDemoStyles}`}><ClinicDemoPage /></StyledPage>;
 }
 export function LoginRoute() {
   return <StyledPage styles={loginStyles}><LoginPage /></StyledPage>;

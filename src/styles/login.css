@@ -95,7 +95,7 @@ button:focus-visible, a:focus-visible, input:focus-visible {
 .password-toggle { align-items: center; background: none; border: 0; color: #9080c0; cursor: pointer; display: flex; flex: 0 0 auto; justify-content: center; padding: 5px; }
 .password-toggle svg { height: 19px; width: 19px; }
 
-.submit-button { background: var(--purple); border: 0; border-radius: 7px; color: white; cursor: pointer; font-size: 15px; font-weight: 650; height: 48px; margin-top: 23px; transition: background .15s; width: 100%; }
+.submit-button { background: var(--purple); border: 0; border-radius: 8px; color: white; cursor: pointer; font-size: 15px; font-weight: 650; height: 48px; margin-top: 23px; transition: background .15s; width: 100%; }
 .submit-button:hover { background: var(--purple-dark); }
 .form-message { color: #3d2a7a; font-size: 13px; line-height: 1.5; margin: 0; min-height: 0; text-align: center; }
 .form-message:not(:empty) { background: var(--purple-light); border: 1px solid #d8ccf8; border-radius: 6px; margin-top: 12px; padding: 10px; }
