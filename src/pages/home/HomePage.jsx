@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import logoUrl from "../../assets/doctorprime-logo.png";
+import { loadSelectedDoctor } from "../../services/doctorStore.js";
 
 const demoClinics = [
   { name: "Sample Family Clinic", focus: "General practice", area: "Sample area" },
@@ -32,6 +33,7 @@ function ClinicSearchResult({ clinic }) {
 }
 
 export default function HomePage() {
+  const [doctor] = useState(loadSelectedDoctor);
   const [query, setQuery] = useState("");
   const [location, setLocation] = useState("");
   const [showResults, setShowResults] = useState(false);
@@ -47,6 +49,10 @@ export default function HomePage() {
         && (!normalizedLocation || clinic.area.toLowerCase().includes(normalizedLocation));
     });
   }, [query, location]);
+  const whatsappDigits = (doctor.phone || "").replace(/\D/g, "");
+  const whatsappUrl = doctor.phone?.trim().startsWith("+") && whatsappDigits.length >= 8 && whatsappDigits.length <= 15
+    ? `https://wa.me/${whatsappDigits}?text=${encodeURIComponent("Hello, I found your clinic on DoctorPrime and would like to connect.")}`
+    : "";
 
   useEffect(() => {
     if (!searchCount) return;
@@ -69,10 +75,32 @@ export default function HomePage() {
           </Link>
           <nav className="main-nav" aria-label="Main navigation">
             <a className="is-active" href="#clinic-search">Find a clinic</a>
+            {whatsappUrl && (
+              <a
+                aria-label={`Chat with ${doctor.clinic || "the clinic"} on WhatsApp`}
+                className="whatsapp-nav-link"
+                href={whatsappUrl}
+                rel="noopener noreferrer"
+                target="_blank"
+              >
+                WhatsApp
+              </a>
+            )}
             <a href="#how-it-works">Follow-ups</a>
             <a href="#for-clinics">For clinics</a>
           </nav>
           <div className="header-actions">
+            {whatsappUrl && (
+              <a
+                aria-label={`Chat with ${doctor.clinic || "the clinic"} on WhatsApp`}
+                className="button button-small whatsapp-mobile-link"
+                href={whatsappUrl}
+                rel="noopener noreferrer"
+                target="_blank"
+              >
+                WhatsApp
+              </a>
+            )}
             <Link className="sign-in-link" to="/login">Sign in</Link>
             <Link className="button button-small" to="/dashboard">Clinic demo</Link>
           </div>
@@ -110,6 +138,11 @@ export default function HomePage() {
                 </label>
                 <button className="button search-button" type="submit"><span aria-hidden="true">⌕</span> Find a clinic</button>
               </form>
+              {!whatsappUrl && (
+                <p className="hero-whatsapp-note" role="status">
+                  WhatsApp contact is unavailable. The clinic needs to add an international phone number to its profile.
+                </p>
+              )}
               <p className="hero-note">Sample clinic search · Synthetic listings only · Doctors are not verified</p>
             </div>
 
