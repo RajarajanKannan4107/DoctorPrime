@@ -48,3 +48,14 @@
     align-self: flex-end;
   }
 }
+.nfu-section-header {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.nfu-section-header h3 {
+  margin: 0;
+  font-size: 16px;
+}
