@@ -1,30 +1,50 @@
-import React, { useEffect, useMemo, useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
-import logoUrl from "../../assets/doctorprime-logo.png";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
+import {
+  AlertTriangle,
+  ArrowRight,
+  BellRing,
+  CalendarClock,
+  CheckCircle2,
+  ClipboardList,
+  ExternalLink,
+  FileText,
+  Pill,
+  RefreshCw,
+  Search,
+  Upload,
+  Users,
+} from "lucide-react";
+import toast from "react-hot-toast";
+import ClinicShell from "../../components/ClinicShell.jsx";
+import ResolveTaskModal from "../../components/ResolveTaskModal.jsx";
 import { useAuth } from "../../context/AuthContext";
 import {
   createAppointment,
-  decideReschedule,
-  getReportSignedUrl,
-  getClinicDoctorId,
-  loadClinicData,
   createMedicationSchedule,
+  decideReschedule,
+  getClinicDoctorId,
+  getReportSignedUrl,
+  loadClinicData,
   resolveTask,
   setTaskInProgress,
   subscribeClinicUpdates,
   uploadReport,
 } from "../../services/clinicService";
 
+const VALID_VIEWS = new Set(["overview", "medication", "reports", "history"]);
+
 function initials(name = "") {
-  return name.split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase() || "DP";
+  return name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase() || "DP";
 }
 
-function displayDate(value) {
+function displayDate(value, withTime = false) {
   if (!value) return "Not scheduled";
   return new Intl.DateTimeFormat("en-IN", {
     day: "numeric",
     month: "short",
     year: "numeric",
+    ...(withTime ? { hour: "2-digit", minute: "2-digit" } : {}),
   }).format(new Date(value));
 }
 
@@ -32,13 +52,27 @@ function isTaskOpen(task) {
   return task.status === "open" || task.status === "in_progress" || task.status === "pending";
 }
 
+function statusBadgeClass(status = "") {
+  const normalized = status.toLowerCase();
+  if (["delivered", "read", "confirmed", "taken", "resolved", "approved", "granted"].includes(normalized)) {
+    return "badge-emerald";
+  }
+  if (["sent"].includes(normalized)) return "badge-purple";
+  if (["failed", "rejected", "urgent", "missed", "opted_out", "declined"].includes(normalized)) return "badge-rose";
+  if (["pending", "in_progress", "waiting", "scheduled"].includes(normalized)) return "badge-amber";
+  return "badge-neutral";
+}
+
 export default function DoctorDashboard() {
-  const navigate = useNavigate();
   const location = useLocation();
+  const [searchParams] = useSearchParams();
   const { profile, role } = useAuth();
   const doctorId = getClinicDoctorId(profile, role);
-  const [view, setView] = useState(location.state?.view || "overview");
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  const paramView = searchParams.get("view");
+  const stateView = location.state?.view;
+  const view = VALID_VIEWS.has(paramView) ? paramView : VALID_VIEWS.has(stateView) ? stateView : "overview";
+
   const [data, setData] = useState({
     patients: [],
     tasks: [],
@@ -50,23 +84,43 @@ export default function DoctorDashboard() {
     medicationSchedules: [],
   });
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
-  const [reportFile, setReportFile] = useState(null);
-  const [reportPatientId, setReportPatientId] = useState("");
-  const [reportTitle, setReportTitle] = useState("");
-  const [reportDate, setReportDate] = useState("");
+  const [queueTab, setQueueTab] = useState("all");
+  const [historyFilter, setHistoryFilter] = useState("all");
+  const [historyQuery, setHistoryQuery] = useState("");
+  const [resolvingTask, setResolvingTask] = useState(null);
+  const [resolvingBusy, setResolvingBusy] = useState(false);
+  const [busyId, setBusyId] = useState("");
+
+  // Appointment form
   const [appointmentPatientId, setAppointmentPatientId] = useState("");
   const [appointmentTime, setAppointmentTime] = useState("");
   const [appointmentNotes, setAppointmentNotes] = useState("");
+  const [appointmentBusy, setAppointmentBusy] = useState(false);
+
+  // Medication form
   const [medicinePatientId, setMedicinePatientId] = useState("");
   const [medicineName, setMedicineName] = useState("");
   const [medicineDose, setMedicineDose] = useState("");
-  const [medicineStart, setMedicineStart] = useState("");
+  const [medicineStart, setMedicineStart] = useState(() => new Date().toISOString().slice(0, 10));
+  const [medicineMeals, setMedicineMeals] = useState({ breakfast: true, lunch: false, dinner: false });
+  const [medicineBusy, setMedicineBusy] = useState(false);
 
-  async function refresh() {
-    if (!doctorId) return;
-    setLoading(true);
+  // Report form
+  const [reportFile, setReportFile] = useState(null);
+  const [reportPatientId, setReportPatientId] = useState("");
+  const [reportTitle, setReportTitle] = useState("");
+  const [reportDate, setReportDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [reportBusy, setReportBusy] = useState(false);
+
+  const refresh = useCallback(async ({ silent = false } = {}) => {
+    if (!doctorId) {
+      setLoading(false);
+      return;
+    }
+    if (!silent) setLoading(true);
+    else setRefreshing(true);
     setError("");
     try {
       setData(await loadClinicData(doctorId));
@@ -74,17 +128,18 @@ export default function DoctorDashboard() {
       setError(err.message || "Unable to load clinic data.");
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
-  }
+  }, [doctorId]);
 
   useEffect(() => {
     refresh();
-  }, [doctorId]);
+  }, [refresh]);
 
   useEffect(() => {
     if (!doctorId) return undefined;
-    return subscribeClinicUpdates(doctorId, refresh);
-  }, [doctorId]);
+    return subscribeClinicUpdates(doctorId, () => refresh({ silent: true }));
+  }, [doctorId, refresh]);
 
   const patientById = useMemo(
     () => new Map(data.patients.map((patient) => [patient.id, patient])),
@@ -101,100 +156,104 @@ export default function DoctorDashboard() {
     [data.reschedules]
   );
 
+  const upcomingAppointments = useMemo(() => {
+    const now = Date.now() - 3600_000;
+    return data.appointments
+      .filter((apt) => apt.status !== "cancelled" && new Date(apt.scheduled_at).getTime() >= now)
+      .slice(0, 5);
+  }, [data.appointments]);
+
+  const unresolvedCount = openTasks.length + failedReminders.length + pendingReschedules.length;
+
+  const filteredReminders = useMemo(() => {
+    const q = historyQuery.trim().toLowerCase();
+    return data.reminders
+      .filter((r) => historyFilter === "all" || (r.delivery_status || "").toLowerCase() === historyFilter)
+      .filter((r) => {
+        if (!q) return true;
+        const patientName = patientById.get(r.patient_id)?.full_name || "";
+        return `${patientName} ${r.reminder_type} ${r.delivery_status} ${r.reply_status}`.toLowerCase().includes(q);
+      });
+  }, [data.reminders, historyFilter, historyQuery, patientById]);
+
   async function handleTaskInProgress(taskId) {
+    setBusyId(taskId);
     try {
       await setTaskInProgress(taskId);
-      await refresh();
+      toast.success("Task marked in progress");
+      await refresh({ silent: true });
     } catch (err) {
-      setError(err.message || "Unable to update the task.");
+      toast.error(err.message || "Unable to update the task.");
+    } finally {
+      setBusyId("");
     }
   }
 
-  async function handleResolveTask(taskId, notes) {
-    if (!notes?.trim()) {
-      setError("Resolution notes are required.");
-      return;
-    }
+  async function handleResolveConfirm(taskId, notes) {
+    setResolvingBusy(true);
     try {
-      await resolveTask(taskId, notes.trim());
-      setNotice("Task resolved.");
-      await refresh();
+      await resolveTask(taskId, notes);
+      toast.success("Task resolved");
+      setResolvingTask(null);
+      await refresh({ silent: true });
     } catch (err) {
-      setError(err.message || "Unable to resolve the task.");
+      toast.error(err.message || "Unable to resolve the task.");
+    } finally {
+      setResolvingBusy(false);
     }
   }
 
   async function handleReschedule(requestId, approve) {
+    setBusyId(requestId);
     try {
       await decideReschedule(requestId, approve);
-      setNotice(approve ? "Reschedule approved." : "Reschedule rejected.");
-      await refresh();
+      toast.success(approve ? "Reschedule approved" : "Reschedule rejected");
+      await refresh({ silent: true });
     } catch (err) {
-      setError(err.message || "Unable to decide the reschedule request.");
-    }
-  }
-
-  async function handleReportUpload(event) {
-    event.preventDefault();
-    if (!reportFile || !reportPatientId || !reportTitle.trim() || !reportDate) {
-      setError("Choose a patient, report date, title, and file.");
-      return;
-    }
-    try {
-      await uploadReport({
-        doctorId,
-        patientId: reportPatientId,
-        file: reportFile,
-        title: reportTitle.trim(),
-        reportDate,
-      });
-      setNotice("Report uploaded.");
-      setReportFile(null);
-      setReportTitle("");
-      setReportDate("");
-      await refresh();
-    } catch (err) {
-      setError(err.message || "Unable to upload the report.");
-    }
-  }
-
-  async function openReport(report) {
-    try {
-      window.open(await getReportSignedUrl(report.storage_path), "_blank", "noopener,noreferrer");
-    } catch (err) {
-      setError(err.message || "Unable to open the report.");
+      toast.error(err.message || "Unable to decide the reschedule request.");
+    } finally {
+      setBusyId("");
     }
   }
 
   async function handleAppointment(event) {
     event.preventDefault();
     if (!appointmentPatientId || !appointmentTime) {
-      setError("Choose a patient and appointment time.");
+      toast.error("Choose a patient and appointment date & time.");
       return;
     }
+    setAppointmentBusy(true);
     try {
       await createAppointment({
         doctorId,
         doctorName: profile?.full_name || "Doctor",
         patientId: appointmentPatientId,
         scheduledAt: new Date(appointmentTime).toISOString(),
-        notes: appointmentNotes,
+        notes: appointmentNotes.trim(),
       });
-      setNotice("Appointment added. A reminder may be created by the database trigger.");
+      toast.success("Appointment scheduled");
+      setAppointmentPatientId("");
       setAppointmentTime("");
       setAppointmentNotes("");
-      await refresh();
+      await refresh({ silent: true });
     } catch (err) {
-      setError(err.message || "Unable to add the appointment.");
+      toast.error(err.message || "Unable to add the appointment.");
+    } finally {
+      setAppointmentBusy(false);
     }
   }
 
   async function handleMedication(event) {
     event.preventDefault();
     if (!medicinePatientId || !medicineName.trim() || !medicineDose.trim() || !medicineStart) {
-      setError("Choose a patient and enter medicine, dose, and start date.");
+      toast.error("Choose a patient and enter medicine, dose, and start date.");
       return;
     }
+    if (!medicineMeals.breakfast && !medicineMeals.lunch && !medicineMeals.dinner) {
+      toast.error("Select at least one meal slot.");
+      return;
+    }
+    setMedicineBusy(true);
     try {
       await createMedicationSchedule({
         doctorId,
@@ -203,266 +262,843 @@ export default function DoctorDashboard() {
         dose: medicineDose.trim(),
         startDate: medicineStart,
         endDate: null,
-        breakfast: true,
-        lunch: false,
-        dinner: false,
+        breakfast: medicineMeals.breakfast,
+        lunch: medicineMeals.lunch,
+        dinner: medicineMeals.dinner,
       });
-      setNotice("Medication schedule added.");
+      toast.success("Medication schedule added");
+      setMedicinePatientId("");
       setMedicineName("");
       setMedicineDose("");
-      setMedicineStart("");
-      await refresh();
+      await refresh({ silent: true });
     } catch (err) {
-      setError(err.message || "Unable to add the medication schedule.");
+      toast.error(err.message || "Unable to add the medication schedule.");
+    } finally {
+      setMedicineBusy(false);
     }
   }
 
-  const unresolvedCount = openTasks.length + failedReminders.length + pendingReschedules.length;
+  async function handleReportUpload(event) {
+    event.preventDefault();
+    if (!reportFile || !reportPatientId || !reportTitle.trim() || !reportDate) {
+      toast.error("Choose a patient, report date, title, and file.");
+      return;
+    }
+    setReportBusy(true);
+    try {
+      await uploadReport({
+        doctorId,
+        patientId: reportPatientId,
+        file: reportFile,
+        title: reportTitle.trim(),
+        reportDate,
+      });
+      toast.success("Report uploaded");
+      setReportFile(null);
+      setReportTitle("");
+      setReportPatientId("");
+      await refresh({ silent: true });
+    } catch (err) {
+      toast.error(err.message || "Unable to upload the report.");
+    } finally {
+      setReportBusy(false);
+    }
+  }
+
+  async function openReport(report) {
+    try {
+      window.open(await getReportSignedUrl(report.storage_path), "_blank", "noopener,noreferrer");
+    } catch (err) {
+      toast.error(err.message || "Unable to open the report.");
+    }
+  }
+
+  const viewTitles = {
+    overview: "Overview",
+    medication: "Medication",
+    reports: "Reports",
+    history: "Reminder history",
+  };
+
+  const showTasks = queueTab === "all" || queueTab === "tasks";
+  const showReschedules = queueTab === "all" || queueTab === "reschedules";
+  const showFailed = queueTab === "all" || queueTab === "failed";
+  const visibleAttentionCount =
+    (showTasks ? openTasks.length : 0) +
+    (showReschedules ? pendingReschedules.length : 0) +
+    (showFailed ? failedReminders.length : 0);
 
   return (
-    <div className="app-shell">
-      <aside className={`sidebar${sidebarOpen ? " is-open" : ""}`} id="sidebar">
-        <Link className="brand" to="/" aria-label="DoctorPrime home">
-          <img className="brand-logo" src={logoUrl} alt="DoctorPrime" />
-        </Link>
-        <p className="nav-label">WORKSPACE</p>
-        <nav className="main-nav" aria-label="Main navigation">
-          {[
-            ["overview", "Overview"],
-            ["followups", "Follow-ups"],
-            ["medication", "Medication"],
-            ["reports", "Reports"],
-            ["history", "Reminder history"],
-          ].map(([name, label]) => (
-            <button
-              className={`nav-link${view === name ? " is-active" : ""}`}
-              type="button"
-              key={name}
-              onClick={() => name === "followups" ? navigate("/followups") : setView(name)}
-            >
-              <span>{label}</span>
-              {name === "followups" && <span className="nav-count">{unresolvedCount}</span>}
-            </button>
-          ))}
-        </nav>
-        <p className="nav-label nav-label-spaced">PATIENTS</p>
-        <nav className="main-nav" aria-label="Patient pages">
-          <Link className="nav-link" to="/patients"><span>Patient directory</span></Link>
-        </nav>
-        <p className="nav-label nav-label-spaced">CONNECTION</p>
-        <nav className="main-nav" aria-label="Connection pages">
-          {role === "doctor" && <Link className="nav-link" to="/whatsapp"><span>WhatsApp</span></Link>}
-        </nav>
-        <p className="nav-label nav-label-spaced">DEMO</p>
-        <nav className="main-nav" aria-label="Demo pages">
-          <Link className="nav-link" to="/clinic-demo"><span>Clinic demo</span></Link>
-        </nav>
-        <div className="sidebar-bottom">
-          <button className="profile-button" type="button" onClick={() => navigate("/profile")}>
-            <span className="profile-avatar">{initials(profile?.full_name)}</span>
-            <span className="profile-copy"><strong>{profile?.full_name || "Account"}</strong><small>{profile?.clinic_name || "Clinic"}</small></span>
-          </button>
-        </div>
-      </aside>
-
-      <main className="main-content">
-        <header className="topbar">
-          <button className="mobile-menu" type="button" aria-label="Open navigation" onClick={() => setSidebarOpen((open) => !open)}>
-            <span /><span /><span />
-          </button>
-          <div className="breadcrumbs"><span>{profile?.clinic_name || "Clinic"}</span><span className="crumb-slash">/</span><strong>{view}</strong></div>
-          <div className="topbar-actions">
-            <button className="new-patient-topbar-btn" type="button" onClick={() => navigate("/patients/new")}><span>+</span> New patient</button>
+    <ClinicShell
+      section="Workspace"
+      title={viewTitles[view] || "Overview"}
+      activeNav={view}
+      unresolvedCount={unresolvedCount}
+    >
+      {loading ? (
+        <div className="content-card">
+          <div className="empty-state">
+            <span className="dp-auth-spinner" aria-hidden="true" />
+            <strong>Loading clinic data…</strong>
+            <p>Fetching patients, tasks, reminders, and schedules.</p>
           </div>
-        </header>
-
-        <div className="page-wrap">
-          {loading ? (
-            <div className="empty-state"><strong>Loading clinic data…</strong></div>
-          ) : error ? (
-            <div className="empty-state" role="alert"><strong>Unable to load clinic data</strong><p>{error}</p></div>
-          ) : (
+        </div>
+      ) : error ? (
+        <div className="content-card">
+          <div className="empty-state" role="alert">
+            <span className="empty-state-icon"><AlertTriangle size={20} /></span>
+            <strong>Unable to load clinic data</strong>
+            <p>{error}</p>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => refresh()}>
+              <RefreshCw size={14} /> Try again
+            </button>
+          </div>
+        </div>
+      ) : (
+        <>
+          {view === "overview" && (
             <>
-              {notice && <p className="form-message" role="status">{notice}</p>}
+              <div className="page-heading">
+                <div>
+                  <p className="eyebrow">CLINIC OVERVIEW</p>
+                  <h1>Welcome back{profile?.full_name ? `, ${profile.full_name}` : ""}</h1>
+                  <p className="page-subtitle">
+                    {unresolvedCount > 0
+                      ? `${unresolvedCount} item${unresolvedCount === 1 ? "" : "s"} awaiting clinic follow-up.`
+                      : "All follow-up queues are caught up."}
+                  </p>
+                </div>
+                <div className="page-heading-actions">
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => refresh({ silent: true })}
+                    disabled={refreshing}
+                  >
+                    <RefreshCw size={14} />
+                    <span>{refreshing ? "Refreshing…" : "Refresh"}</span>
+                  </button>
+                  <Link className="btn btn-tint btn-sm" to="/followups">
+                    <span>Open full queue</span>
+                    <ArrowRight size={14} />
+                  </Link>
+                </div>
+              </div>
 
-              {view === "overview" && (
-                <>
-                  <div className="page-heading">
-                    <div><p className="eyebrow">CLINIC OVERVIEW</p><h1>Unresolved items</h1></div>
+              <div className="metric-grid">
+                <article className="metric-card">
+                  <div className="metric-top">
+                    <span>Open tasks</span>
+                    <span className="metric-icon icon-purple"><ClipboardList size={16} /></span>
                   </div>
-                  <div className="metric-grid">
-                    <article className="metric-card"><div className="metric-top"><span>Open tasks</span></div><div className="metric-value">{openTasks.length}</div></article>
-                    <article className="metric-card"><div className="metric-top"><span>Failed reminders</span></div><div className="metric-value">{failedReminders.length}</div></article>
-                    <article className="metric-card"><div className="metric-top"><span>Pending reschedules</span></div><div className="metric-value">{pendingReschedules.length}</div></article>
-                    <article className="metric-card"><div className="metric-top"><span>Total unresolved</span></div><div className="metric-value">{unresolvedCount}</div></article>
+                  <div className="metric-value">{openTasks.length}</div>
+                  <div className="metric-foot">
+                    <span className="status-dot dot-purple" />
+                    <span>Staff follow-up queue</span>
                   </div>
+                </article>
+                <article className="metric-card">
+                  <div className="metric-top">
+                    <span>Failed reminders</span>
+                    <span className="metric-icon icon-coral"><BellRing size={16} /></span>
+                  </div>
+                  <div className="metric-value">{failedReminders.length}</div>
+                  <div className="metric-foot">
+                    <span className="status-dot dot-coral" />
+                    <span>Delivery retries needed</span>
+                  </div>
+                </article>
+                <article className="metric-card">
+                  <div className="metric-top">
+                    <span>Pending reschedules</span>
+                    <span className="metric-icon icon-amber"><CalendarClock size={16} /></span>
+                  </div>
+                  <div className="metric-value">{pendingReschedules.length}</div>
+                  <div className="metric-foot">
+                    <span className="status-dot dot-amber" />
+                    <span>Patient slot requests</span>
+                  </div>
+                </article>
+                <article className="metric-card metric-card-tint">
+                  <div className="metric-top">
+                    <span>Registered patients</span>
+                    <span className="metric-icon icon-green"><Users size={16} /></span>
+                  </div>
+                  <div className="metric-value">{data.patients.length}</div>
+                  <div className="metric-foot">
+                    <span className="status-dot dot-green" />
+                    <span>{upcomingAppointments.length} upcoming visits</span>
+                  </div>
+                </article>
+              </div>
 
-                  <section className="content-card table-card">
-                    <div className="table-card-heading"><div><h2>What needs attention</h2></div></div>
-                    {unresolvedCount === 0 ? (
-                      <div className="empty-state"><strong>No unresolved items</strong><p>The clinic queue is clear.</p></div>
-                    ) : (
-                      <div className="table-scroll">
-                        <table>
-                          <thead><tr><th>TYPE</th><th>PATIENT</th><th>DETAIL</th><th>ACTION</th></tr></thead>
-                          <tbody>
-                            {openTasks.map((task) => (
-                              <tr key={task.id}>
-                                <td>Task · {task.priority}</td>
-                                <td>{patientById.get(task.patient_id)?.full_name || "Unknown patient"}</td>
-                                <td>{task.summary}</td>
-                                <td>
-                                  {(task.status === "open" || task.status === "pending") && <button type="button" onClick={() => handleTaskInProgress(task.id)}>Start</button>}
-                                  <button type="button" onClick={() => {
-                                    const notes = window.prompt("Resolution notes");
-                                    if (notes !== null) handleResolveTask(task.id, notes);
-                                  }}>Resolve</button>
-                                </td>
-                              </tr>
-                            ))}
-                            {failedReminders.map((reminder) => (
-                              <tr key={reminder.id}>
-                                <td>Failed reminder</td>
-                                <td>{patientById.get(reminder.patient_id)?.full_name || "Unknown patient"}</td>
-                                <td>{reminder.reminder_type} · {reminder.retry_count} retries</td>
-                                <td>Database/n8n</td>
-                              </tr>
-                            ))}
-                            {pendingReschedules.map((request) => (
-                              <tr key={request.id}>
-                                <td>Reschedule</td>
-                                <td>{patientById.get(request.patient_id)?.full_name || "Unknown patient"}</td>
-                                <td>{request.preferred_slot_text || displayDate(request.new_scheduled_at)}</td>
-                                <td>
-                                  {role === "doctor" && <>
-                                    <button type="button" onClick={() => handleReschedule(request.id, true)}>Approve</button>
-                                    <button type="button" onClick={() => handleReschedule(request.id, false)}>Reject</button>
-                                  </>}
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    )}
-                  </section>
-
-                  {role === "doctor" && (
-                    <section className="content-card table-card">
-                      <div className="table-card-heading"><div><h2>Add appointment</h2></div></div>
-                      <form className="nfu-form" onSubmit={handleAppointment}>
-                        <div className="nfu-field">
-                          <label htmlFor="appointment-patient">Patient</label>
-                          <select id="appointment-patient" value={appointmentPatientId} onChange={(event) => setAppointmentPatientId(event.target.value)}>
-                            <option value="">Choose patient</option>
-                            {data.patients.map((patient) => <option key={patient.id} value={patient.id}>{patient.full_name}</option>)}
-                          </select>
-                        </div>
-                        <div className="nfu-field">
-                          <label htmlFor="appointment-time">Scheduled time</label>
-                          <input id="appointment-time" type="datetime-local" value={appointmentTime} onChange={(event) => setAppointmentTime(event.target.value)} />
-                        </div>
-                        <div className="nfu-field">
-                          <label htmlFor="appointment-notes">Notes</label>
-                          <textarea id="appointment-notes" value={appointmentNotes} onChange={(event) => setAppointmentNotes(event.target.value)} />
-                        </div>
-                        <button className="nfu-btn nfu-btn-submit" type="submit">Add appointment</button>
-                      </form>
-                    </section>
-                  )}
-                </>
-              )}
-
-              {view === "followups" && (
-                <div className="page-heading"><div><p className="eyebrow">THE RECOVERY QUEUE</p><h1>Follow-ups</h1></div></div>
-              )}
-
-              {view === "medication" && (
-                <>
-                  {role === "doctor" && (
-                    <section className="content-card table-card">
-                      <div className="table-card-heading"><div><h2>Add medication schedule</h2></div></div>
-                      <form className="nfu-form" onSubmit={handleMedication}>
-                        <div className="nfu-field"><label htmlFor="medicine-patient">Patient</label><select id="medicine-patient" value={medicinePatientId} onChange={(event) => setMedicinePatientId(event.target.value)}><option value="">Choose patient</option>{data.patients.map((patient) => <option key={patient.id} value={patient.id}>{patient.full_name}</option>)}</select></div>
-                        <div className="nfu-field"><label htmlFor="medicine-name">Medicine</label><input id="medicine-name" value={medicineName} onChange={(event) => setMedicineName(event.target.value)} /></div>
-                        <div className="nfu-field"><label htmlFor="medicine-dose">Dose</label><input id="medicine-dose" value={medicineDose} onChange={(event) => setMedicineDose(event.target.value)} /></div>
-                        <div className="nfu-field"><label htmlFor="medicine-start">Start date</label><input id="medicine-start" type="date" value={medicineStart} onChange={(event) => setMedicineStart(event.target.value)} /></div>
-                        <button className="nfu-btn nfu-btn-submit" type="submit">Add medication schedule</button>
-                      </form>
-                    </section>
-                  )}
-                  <section className="content-card table-card">
-                  <div className="table-card-heading"><div><h2>Medication schedules</h2></div></div>
-                  {data.medicationSchedules.length === 0 ? (
-                    <div className="empty-state"><strong>No medication schedules</strong></div>
-                  ) : (
-                    <div className="table-scroll">
-                      <table><thead><tr><th>PATIENT</th><th>MEDICINE</th><th>DOSE</th><th>ACTIVE</th></tr></thead>
-                        <tbody>{data.medicationSchedules.map((item) => <tr key={item.id}><td>{patientById.get(item.patient_id)?.full_name || item.patient_id}</td><td>{item.medicine_name}</td><td>{item.dose}</td><td>{item.active ? "Yes" : "No"}</td></tr>)}</tbody>
-                      </table>
-                    </div>
-                  )}
-                  </section>
-                </>
-              )}
-
-              {view === "reports" && (
-                <>
-                  <div className="page-heading"><div><p className="eyebrow">PATIENT RECORDS</p><h1>Reports</h1></div></div>
-                  {role === "doctor" && (
-                    <section className="content-card table-card">
-                      <div className="table-card-heading"><div><h2>Upload report</h2></div></div>
-                      <form className="nfu-form" onSubmit={handleReportUpload}>
-                        <div className="nfu-field"><label htmlFor="report-patient">Patient</label><select id="report-patient" value={reportPatientId} onChange={(event) => setReportPatientId(event.target.value)}><option value="">Choose patient</option>{data.patients.map((patient) => <option key={patient.id} value={patient.id}>{patient.full_name}</option>)}</select></div>
-                        <div className="nfu-field"><label htmlFor="report-title">Title</label><input id="report-title" value={reportTitle} onChange={(event) => setReportTitle(event.target.value)} /></div>
-                        <div className="nfu-field"><label htmlFor="report-date">Report date</label><input id="report-date" type="date" value={reportDate} onChange={(event) => setReportDate(event.target.value)} /></div>
-                        <div className="nfu-field"><label htmlFor="report-file">File</label><input id="report-file" type="file" onChange={(event) => setReportFile(event.target.files?.[0] || null)} /></div>
-                        <button className="nfu-btn nfu-btn-submit" type="submit">Upload report</button>
-                      </form>
-                    </section>
-                  )}
-                  <section className="content-card table-card">
-                    <div className="table-card-heading"><div><h2>Stored reports</h2></div></div>
-                    {data.reports.length === 0 ? <div className="empty-state"><strong>No reports</strong></div> : (
-                      <div className="table-scroll"><table><thead><tr><th>TITLE</th><th>PATIENT</th><th>DATE</th><th /></tr></thead><tbody>{data.reports.map((report) => <tr key={report.id}><td>{report.title}</td><td>{patientById.get(report.patient_id)?.full_name || report.patient_id}</td><td>{displayDate(report.report_date)}</td><td><button type="button" onClick={() => openReport(report)}>Open</button></td></tr>)}</tbody></table></div>
-                    )}
-                  </section>
-                </>
-              )}
-
-              {view === "history" && (
+              <div className="dashboard-grid">
                 <section className="content-card table-card">
                   <div className="table-card-heading">
-                    <div><p className="eyebrow">DELIVERY RECORD</p><h2>Reminder history</h2></div>
+                    <div>
+                      <h2>What needs attention</h2>
+                      <p className="card-description">Open tasks, reschedule requests, and failed deliveries.</p>
+                    </div>
+                    <div className="filter-group" role="tablist" aria-label="Attention queue filter">
+                      {[
+                        ["all", "All", unresolvedCount],
+                        ["tasks", "Tasks", openTasks.length],
+                        ["reschedules", "Reschedules", pendingReschedules.length],
+                        ["failed", "Failed", failedReminders.length],
+                      ].map(([key, label, count]) => (
+                        <button
+                          key={key}
+                          type="button"
+                          role="tab"
+                          aria-selected={queueTab === key}
+                          className={`filter-chip${queueTab === key ? " is-selected" : ""}`}
+                          onClick={() => setQueueTab(key)}
+                        >
+                          {label} <span>{count}</span>
+                        </button>
+                      ))}
+                    </div>
                   </div>
-                  {data.reminders.length === 0 ? (
-                    <div className="empty-state"><strong>No reminder history</strong><p>Reminders created by the database will appear here.</p></div>
+
+                  {visibleAttentionCount === 0 ? (
+                    <div className="empty-state">
+                      <span className="empty-state-icon"><CheckCircle2 size={20} /></span>
+                      <strong>No items in this view</strong>
+                      <p>Everything in this queue has been handled.</p>
+                    </div>
                   ) : (
                     <div className="table-scroll">
                       <table>
-                        <thead><tr><th>PATIENT</th><th>TYPE</th><th>DELIVERY</th><th>REPLY</th><th>RETRIES</th><th>NUDGE</th><th>SENT</th></tr></thead>
+                        <thead>
+                          <tr>
+                            <th>PATIENT</th>
+                            <th>TYPE</th>
+                            <th>DETAIL</th>
+                            <th style={{ textAlign: "right" }}>ACTION</th>
+                          </tr>
+                        </thead>
                         <tbody>
-                          {data.reminders.map((reminder) => (
-                            <tr key={reminder.id}>
-                              <td>{patientById.get(reminder.patient_id)?.full_name || reminder.patient_id}</td>
-                              <td>{reminder.reminder_type}</td>
-                              <td>{reminder.delivery_status || "unknown"}</td>
-                              <td>{reminder.reply_status || "unknown"}</td>
-                              <td>{reminder.retry_count ?? 0}</td>
-                              <td>{reminder.nudge_sent_at ? displayDate(reminder.nudge_sent_at) : "—"}</td>
-                              <td>{reminder.sent_at ? displayDate(reminder.sent_at) : "—"}</td>
-                            </tr>
-                          ))}
+                          {showTasks && openTasks.map((task) => {
+                            const patient = patientById.get(task.patient_id);
+                            const name = patient?.full_name || "Unknown patient";
+                            const isUrgent = task.priority === "urgent" || task.priority === "high";
+                            return (
+                              <tr key={task.id}>
+                                <td>
+                                  {patient ? (
+                                    <Link className="table-patient" to={`/patient/${patient.id}`}>
+                                      <span className="patient-avatar">{initials(name)}</span>
+                                      <span>
+                                        <strong>{name}</strong>
+                                        <small>{patient.phone_number || "No phone"}</small>
+                                      </span>
+                                    </Link>
+                                  ) : (
+                                    <span>{name}</span>
+                                  )}
+                                </td>
+                                <td>
+                                  <span className={`badge badge-dot ${isUrgent ? "badge-rose" : "badge-purple"}`}>
+                                    Task · {task.priority || "normal"}
+                                  </span>
+                                </td>
+                                <td>
+                                  <div>{task.summary}</div>
+                                  <small className="cell-muted">
+                                    Status: {task.status === "in_progress" ? "In progress" : task.status}
+                                  </small>
+                                </td>
+                                <td style={{ textAlign: "right" }}>
+                                  <div className="table-actions">
+                                    {(task.status === "open" || task.status === "pending") && (
+                                      <button
+                                        type="button"
+                                        className="btn btn-secondary btn-xs"
+                                        disabled={busyId === task.id}
+                                        onClick={() => handleTaskInProgress(task.id)}
+                                      >
+                                        Start
+                                      </button>
+                                    )}
+                                    <button
+                                      type="button"
+                                      className="btn btn-primary btn-xs"
+                                      onClick={() => setResolvingTask(task)}
+                                    >
+                                      Resolve
+                                    </button>
+                                  </div>
+                                </td>
+                              </tr>
+                            );
+                          })}
+
+                          {showReschedules && pendingReschedules.map((request) => {
+                            const patient = patientById.get(request.patient_id);
+                            const name = patient?.full_name || "Unknown patient";
+                            return (
+                              <tr key={request.id}>
+                                <td>
+                                  {patient ? (
+                                    <Link className="table-patient" to={`/patient/${patient.id}`}>
+                                      <span className="patient-avatar">{initials(name)}</span>
+                                      <span>
+                                        <strong>{name}</strong>
+                                        <small>{patient.phone_number || "No phone"}</small>
+                                      </span>
+                                    </Link>
+                                  ) : (
+                                    <span>{name}</span>
+                                  )}
+                                </td>
+                                <td><span className="badge badge-dot badge-amber">Reschedule</span></td>
+                                <td>{request.preferred_slot_text || displayDate(request.new_scheduled_at, true)}</td>
+                                <td style={{ textAlign: "right" }}>
+                                  {role === "doctor" ? (
+                                    <div className="table-actions">
+                                      <button
+                                        type="button"
+                                        className="btn btn-success btn-xs"
+                                        disabled={busyId === request.id}
+                                        onClick={() => handleReschedule(request.id, true)}
+                                      >
+                                        Approve
+                                      </button>
+                                      <button
+                                        type="button"
+                                        className="btn btn-danger btn-xs"
+                                        disabled={busyId === request.id}
+                                        onClick={() => handleReschedule(request.id, false)}
+                                      >
+                                        Reject
+                                      </button>
+                                    </div>
+                                  ) : (
+                                    <span className="cell-muted">Doctor approval needed</span>
+                                  )}
+                                </td>
+                              </tr>
+                            );
+                          })}
+
+                          {showFailed && failedReminders.map((reminder) => {
+                            const patient = patientById.get(reminder.patient_id);
+                            const name = patient?.full_name || "Unknown patient";
+                            return (
+                              <tr key={reminder.id}>
+                                <td>
+                                  {patient ? (
+                                    <Link className="table-patient" to={`/patient/${patient.id}`}>
+                                      <span className="patient-avatar">{initials(name)}</span>
+                                      <span>
+                                        <strong>{name}</strong>
+                                        <small>{patient.phone_number || "No phone"}</small>
+                                      </span>
+                                    </Link>
+                                  ) : (
+                                    <span>{name}</span>
+                                  )}
+                                </td>
+                                <td><span className="badge badge-dot badge-rose">Failed reminder</span></td>
+                                <td>{reminder.reminder_type} · {reminder.retry_count ?? 0} retries</td>
+                                <td style={{ textAlign: "right" }}>
+                                  {patient ? (
+                                    <Link className="btn btn-secondary btn-xs" to={`/patient/${patient.id}`}>
+                                      View patient
+                                    </Link>
+                                  ) : (
+                                    <span className="cell-muted">Auto-retry queued</span>
+                                  )}
+                                </td>
+                              </tr>
+                            );
+                          })}
                         </tbody>
                       </table>
                     </div>
                   )}
                 </section>
-              )}
+
+                <div className="dashboard-rail">
+                  <section className="content-card card-pad">
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                      <h2>Upcoming appointments</h2>
+                      <span className="badge badge-purple">{upcomingAppointments.length}</span>
+                    </div>
+                    <p className="card-description">Next scheduled clinic visits.</p>
+                    {upcomingAppointments.length === 0 ? (
+                      <div className="empty-state" style={{ padding: "24px 12px" }}>
+                        <strong>No upcoming appointments</strong>
+                        <p>Schedule a visit below to trigger reminders.</p>
+                      </div>
+                    ) : (
+                      <div className="rail-list">
+                        {upcomingAppointments.map((apt) => {
+                          const patient = patientById.get(apt.patient_id);
+                          return (
+                            <Link
+                              key={apt.id}
+                              to={`/patient/${apt.patient_id}`}
+                              className="rail-item"
+                            >
+                              <span className="rail-item-copy">
+                                <strong>{patient?.full_name || "Patient"}</strong>
+                                <small>{displayDate(apt.scheduled_at, true)}</small>
+                              </span>
+                              <span className={`badge ${statusBadgeClass(apt.status)}`}>{apt.status}</span>
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </section>
+
+                  {role === "doctor" && (
+                    <section className="content-card card-pad">
+                      <h2>Quick schedule visit</h2>
+                      <p className="card-description" style={{ marginBottom: 14 }}>
+                        Create an appointment and queue automated reminders.
+                      </p>
+                      <form onSubmit={handleAppointment}>
+                        <div className="nfu-field">
+                          <label htmlFor="appointment-patient">Patient</label>
+                          <select
+                            id="appointment-patient"
+                            value={appointmentPatientId}
+                            onChange={(event) => setAppointmentPatientId(event.target.value)}
+                          >
+                            <option value="">Choose patient</option>
+                            {data.patients.map((patient) => (
+                              <option key={patient.id} value={patient.id}>{patient.full_name}</option>
+                            ))}
+                          </select>
+                        </div>
+                        <div className="nfu-field">
+                          <label htmlFor="appointment-time">Scheduled date & time</label>
+                          <input
+                            id="appointment-time"
+                            type="datetime-local"
+                            value={appointmentTime}
+                            onChange={(event) => setAppointmentTime(event.target.value)}
+                          />
+                        </div>
+                        <div className="nfu-field">
+                          <label htmlFor="appointment-notes">Visit notes <span className="np-optional">(optional)</span></label>
+                          <textarea
+                            id="appointment-notes"
+                            rows={2}
+                            style={{ minHeight: 68 }}
+                            placeholder="Reason for visit or instructions"
+                            value={appointmentNotes}
+                            onChange={(event) => setAppointmentNotes(event.target.value)}
+                          />
+                        </div>
+                        <button className="btn btn-primary full-width" type="submit" disabled={appointmentBusy}>
+                          {appointmentBusy ? "Scheduling…" : "Add appointment"}
+                        </button>
+                      </form>
+                    </section>
+                  )}
+                </div>
+              </div>
             </>
           )}
-        </div>
-      </main>
-    </div>
+
+          {view === "medication" && (
+            <>
+              <div className="page-heading">
+                <div>
+                  <p className="eyebrow">MEDICATION ADHERENCE</p>
+                  <h1>Medication schedules</h1>
+                  <p className="page-subtitle">Manage meal-linked reminders for active prescriptions.</p>
+                </div>
+                <span className="badge badge-purple">{data.medicationSchedules.length} total schedules</span>
+              </div>
+
+              {role === "doctor" && (
+                <section className="content-card card-pad" style={{ marginBottom: 18 }}>
+                  <h2 style={{ marginBottom: 14 }}>Add medication schedule</h2>
+                  <form onSubmit={handleMedication}>
+                    <div className="nfu-row">
+                      <div className="nfu-field">
+                        <label htmlFor="medicine-patient">Patient</label>
+                        <select
+                          id="medicine-patient"
+                          value={medicinePatientId}
+                          onChange={(event) => setMedicinePatientId(event.target.value)}
+                        >
+                          <option value="">Choose patient</option>
+                          {data.patients.map((patient) => (
+                            <option key={patient.id} value={patient.id}>{patient.full_name}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="nfu-field">
+                        <label htmlFor="medicine-name">Medicine name</label>
+                        <input
+                          id="medicine-name"
+                          placeholder="e.g. Metformin"
+                          value={medicineName}
+                          onChange={(event) => setMedicineName(event.target.value)}
+                        />
+                      </div>
+                    </div>
+                    <div className="nfu-row">
+                      <div className="nfu-field">
+                        <label htmlFor="medicine-dose">Dose</label>
+                        <input
+                          id="medicine-dose"
+                          placeholder="e.g. 500mg after meal"
+                          value={medicineDose}
+                          onChange={(event) => setMedicineDose(event.target.value)}
+                        />
+                      </div>
+                      <div className="nfu-field">
+                        <label htmlFor="medicine-start">Start date</label>
+                        <input
+                          id="medicine-start"
+                          type="date"
+                          value={medicineStart}
+                          onChange={(event) => setMedicineStart(event.target.value)}
+                        />
+                      </div>
+                    </div>
+                    <div className="nfu-field">
+                      <label>Reminder meal slots</label>
+                      <div className="meal-toggle-row">
+                        {[
+                          ["breakfast", "Breakfast"],
+                          ["lunch", "Lunch"],
+                          ["dinner", "Dinner"],
+                        ].map(([slot, label]) => (
+                          <button
+                            key={slot}
+                            type="button"
+                            className={`meal-pill-btn${medicineMeals[slot] ? " is-active" : ""}`}
+                            onClick={() => setMedicineMeals((prev) => ({ ...prev, [slot]: !prev[slot] }))}
+                          >
+                            {label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="nfu-actions">
+                      <button className="btn btn-primary" type="submit" disabled={medicineBusy}>
+                        <Pill size={16} />
+                        <span>{medicineBusy ? "Saving…" : "Add medication schedule"}</span>
+                      </button>
+                    </div>
+                  </form>
+                </section>
+              )}
+
+              <section className="content-card table-card">
+                <div className="table-card-heading">
+                  <div>
+                    <h2>Active & past schedules</h2>
+                    <p className="card-description">Schedules synced with WhatsApp medication nudges.</p>
+                  </div>
+                </div>
+                {data.medicationSchedules.length === 0 ? (
+                  <div className="empty-state">
+                    <span className="empty-state-icon"><Pill size={20} /></span>
+                    <strong>No medication schedules</strong>
+                    <p>Add a schedule above or when onboarding a new patient.</p>
+                  </div>
+                ) : (
+                  <div className="table-scroll">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>PATIENT</th>
+                          <th>MEDICINE</th>
+                          <th>DOSE</th>
+                          <th>MEAL SLOTS</th>
+                          <th>START DATE</th>
+                          <th>STATUS</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {data.medicationSchedules.map((item) => {
+                          const patient = patientById.get(item.patient_id);
+                          const meals = [
+                            item.breakfast && "Breakfast",
+                            item.lunch && "Lunch",
+                            item.dinner && "Dinner",
+                          ].filter(Boolean);
+                          return (
+                            <tr key={item.id}>
+                              <td>
+                                {patient ? (
+                                  <Link className="table-patient" to={`/patient/${patient.id}`}>
+                                    <span className="patient-avatar">{initials(patient.full_name)}</span>
+                                    <span><strong>{patient.full_name}</strong></span>
+                                  </Link>
+                                ) : (
+                                  <span>{item.patient_id}</span>
+                                )}
+                              </td>
+                              <td><strong>{item.medicine_name}</strong></td>
+                              <td>{item.dose}</td>
+                              <td>{meals.length ? meals.join(" · ") : "None"}</td>
+                              <td className="cell-muted">{displayDate(item.start_date)}</td>
+                              <td>
+                                <span className={`badge badge-dot ${item.active ? "badge-emerald" : "badge-neutral"}`}>
+                                  {item.active ? "Active" : "Inactive"}
+                                </span>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </section>
+            </>
+          )}
+
+          {view === "reports" && (
+            <>
+              <div className="page-heading">
+                <div>
+                  <p className="eyebrow">PATIENT RECORDS</p>
+                  <h1>Diagnostic reports</h1>
+                  <p className="page-subtitle">Upload and review lab results or imaging PDFs for your patients.</p>
+                </div>
+                <span className="badge badge-purple">{data.reports.length} stored reports</span>
+              </div>
+
+              {role === "doctor" && (
+                <section className="content-card card-pad" style={{ marginBottom: 18 }}>
+                  <h2 style={{ marginBottom: 14 }}>Upload report</h2>
+                  <form onSubmit={handleReportUpload}>
+                    <div className="nfu-row-3">
+                      <div className="nfu-field">
+                        <label htmlFor="report-patient">Patient</label>
+                        <select
+                          id="report-patient"
+                          value={reportPatientId}
+                          onChange={(event) => setReportPatientId(event.target.value)}
+                        >
+                          <option value="">Choose patient</option>
+                          {data.patients.map((patient) => (
+                            <option key={patient.id} value={patient.id}>{patient.full_name}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="nfu-field">
+                        <label htmlFor="report-title">Report title</label>
+                        <input
+                          id="report-title"
+                          placeholder="e.g. HbA1c Blood Panel"
+                          value={reportTitle}
+                          onChange={(event) => setReportTitle(event.target.value)}
+                        />
+                      </div>
+                      <div className="nfu-field">
+                        <label htmlFor="report-date">Report date</label>
+                        <input
+                          id="report-date"
+                          type="date"
+                          value={reportDate}
+                          onChange={(event) => setReportDate(event.target.value)}
+                        />
+                      </div>
+                    </div>
+                    <div className="nfu-field">
+                      <label htmlFor="report-file">Report file (PDF or image)</label>
+                      <input
+                        id="report-file"
+                        type="file"
+                        onChange={(event) => setReportFile(event.target.files?.[0] || null)}
+                      />
+                    </div>
+                    <div className="nfu-actions">
+                      <button className="btn btn-primary" type="submit" disabled={reportBusy}>
+                        <Upload size={16} />
+                        <span>{reportBusy ? "Uploading…" : "Upload report"}</span>
+                      </button>
+                    </div>
+                  </form>
+                </section>
+              )}
+
+              <section className="content-card table-card">
+                <div className="table-card-heading">
+                  <div>
+                    <h2>Stored reports</h2>
+                    <p className="card-description">Click Open to view via a secure signed link.</p>
+                  </div>
+                </div>
+                {data.reports.length === 0 ? (
+                  <div className="empty-state">
+                    <span className="empty-state-icon"><FileText size={20} /></span>
+                    <strong>No reports uploaded</strong>
+                    <p>Uploaded patient reports will appear here.</p>
+                  </div>
+                ) : (
+                  <div className="table-scroll">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>TITLE</th>
+                          <th>PATIENT</th>
+                          <th>REPORT DATE</th>
+                          <th style={{ textAlign: "right" }}>FILE</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {data.reports.map((report) => {
+                          const patient = patientById.get(report.patient_id);
+                          return (
+                            <tr key={report.id}>
+                              <td><strong>{report.title}</strong></td>
+                              <td>
+                                {patient ? (
+                                  <Link className="table-patient" to={`/patient/${patient.id}`}>
+                                    <span className="patient-avatar">{initials(patient.full_name)}</span>
+                                    <span><strong>{patient.full_name}</strong></span>
+                                  </Link>
+                                ) : (
+                                  <span>{report.patient_id}</span>
+                                )}
+                              </td>
+                              <td className="cell-muted">{displayDate(report.report_date)}</td>
+                              <td style={{ textAlign: "right" }}>
+                                <button
+                                  type="button"
+                                  className="btn btn-secondary btn-xs"
+                                  onClick={() => openReport(report)}
+                                >
+                                  <span>Open</span>
+                                  <ExternalLink size={12} />
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </section>
+            </>
+          )}
+
+          {view === "history" && (
+            <>
+              <div className="page-heading">
+                <div>
+                  <p className="eyebrow">DELIVERY RECORD</p>
+                  <h1>Reminder history</h1>
+                  <p className="page-subtitle">Track outbound WhatsApp reminders, retries, and patient replies.</p>
+                </div>
+                <span className="badge badge-purple">{data.reminders.length} reminders logged</span>
+              </div>
+
+              <div className="toolbar-card">
+                <label className="search-box">
+                  <Search size={16} aria-hidden="true" />
+                  <input
+                    type="search"
+                    value={historyQuery}
+                    onChange={(event) => setHistoryQuery(event.target.value)}
+                    placeholder="Search patient, reminder type, or status"
+                    aria-label="Search reminder history"
+                  />
+                </label>
+                <div className="filter-group">
+                  {["all", "sent", "delivered", "pending", "failed"].map((statusKey) => (
+                    <button
+                      key={statusKey}
+                      type="button"
+                      className={`filter-chip${historyFilter === statusKey ? " is-selected" : ""}`}
+                      onClick={() => setHistoryFilter(statusKey)}
+                      style={{ textTransform: "capitalize" }}
+                    >
+                      {statusKey}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <section className="content-card table-card">
+                {filteredReminders.length === 0 ? (
+                  <div className="empty-state">
+                    <span className="empty-state-icon"><BellRing size={20} /></span>
+                    <strong>No reminder history matching this view</strong>
+                    <p>Reminders scheduled or sent for your clinic will appear here.</p>
+                  </div>
+                ) : (
+                  <div className="table-scroll">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>PATIENT</th>
+                          <th>TYPE</th>
+                          <th>DELIVERY</th>
+                          <th>REPLY</th>
+                          <th>RETRIES</th>
+                          <th>NUDGE</th>
+                          <th>SENT</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {filteredReminders.map((reminder) => {
+                          const patient = patientById.get(reminder.patient_id);
+                          return (
+                            <tr key={reminder.id}>
+                              <td>
+                                {patient ? (
+                                  <Link className="table-patient" to={`/patient/${patient.id}`}>
+                                    <span className="patient-avatar">{initials(patient.full_name)}</span>
+                                    <span><strong>{patient.full_name}</strong></span>
+                                  </Link>
+                                ) : (
+                                  <span>{reminder.patient_id}</span>
+                                )}
+                              </td>
+                              <td style={{ textTransform: "capitalize" }}>
+                                {String(reminder.reminder_type || "").replaceAll("_", " ")}
+                              </td>
+                              <td>
+                                <span className={`badge badge-dot ${statusBadgeClass(reminder.delivery_status || "pending")}`}>
+                                  {reminder.delivery_status || "pending"}
+                                </span>
+                              </td>
+                              <td>
+                                <span className={`badge ${statusBadgeClass(reminder.reply_status || "none")}`}>
+                                  {reminder.reply_status || "none"}
+                                </span>
+                              </td>
+                              <td>{reminder.retry_count ?? 0}</td>
+                              <td className="cell-muted">
+                                {reminder.nudge_sent_at ? displayDate(reminder.nudge_sent_at) : "—"}
+                              </td>
+                              <td className="cell-muted">
+                                {reminder.sent_at ? displayDate(reminder.sent_at, true) : "—"}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </section>
+            </>
+          )}
+        </>
+      )}
+
+      <ResolveTaskModal
+        task={resolvingTask}
+        patientName={resolvingTask ? patientById.get(resolvingTask.patient_id)?.full_name : ""}
+        onClose={() => setResolvingTask(null)}
+        onConfirm={handleResolveConfirm}
+        submitting={resolvingBusy}
+      />
+    </ClinicShell>
   );
 }

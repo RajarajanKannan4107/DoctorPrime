@@ -2,7 +2,8 @@ import React, { useState } from "react";
 import Papa from "papaparse";
 import toast from "react-hot-toast";
 import { Link } from "react-router-dom";
-import logoUrl from "../../assets/doctorprime-logo.png";
+import { ArrowLeft, FileSpreadsheet } from "lucide-react";
+import ClinicShell from "../../components/ClinicShell.jsx";
 
 function validPhone(value) {
   const digits = value.replace(/\D/g, "");
@@ -70,88 +71,91 @@ export default function PatientImportPage() {
   }
 
   return (
-    <div className="patient-import-page">
-      <header className="topbar patient-import-topbar">
-        <Link className="brand" to="/" aria-label="DoctorPrime home">
-          <img className="brand-logo" src={logoUrl} alt="DoctorPrime Automation Systems" />
+    <ClinicShell
+      section="Patients"
+      title="Import CSV"
+      activeNav="patients-import"
+      actions={
+        <Link className="btn btn-secondary btn-sm" to="/patients">
+          <ArrowLeft size={15} />
+          <span>Back to patients</span>
         </Link>
-        <nav className="patient-import-nav" aria-label="Application navigation">
-          <Link to="/dashboard">Dashboard</Link>
-          <Link to="/patients">Patients</Link>
-          <Link aria-current="page" className="is-active" to="/patients/import">Import CSV</Link>
-          <Link to="/whatsapp">WhatsApp</Link>
-        </nav>
-      </header>
+      }
+    >
+      <div className="page-heading">
+        <div>
+          <p className="eyebrow">PATIENT RECORDS</p>
+          <h1>Import patients from CSV</h1>
+          <p className="page-subtitle">Validate a spreadsheet and preview patient records before importing.</p>
+        </div>
+      </div>
 
-      <main className="page-wrap patient-import-content">
-        <div className="page-heading">
-          <div>
-            <p className="eyebrow">PATIENT RECORDS</p>
-            <h1>Import patients</h1>
-            <p className="page-subtitle">Validate a CSV and preview patient records before a demo import.</p>
+      <div className="csv-import-grid">
+        <section className="csv-import-card">
+          <h2>Choose a CSV file</h2>
+          <p>Required columns: <strong>name</strong> and <strong>phone</strong>. Optional column: <strong>next_visit</strong>.</p>
+          <label className="csv-import-label" htmlFor="patient-csv">Patient CSV file</label>
+          <input
+            accept=".csv,text/csv"
+            className="csv-import-input"
+            id="patient-csv"
+            onChange={handleFileChange}
+            type="file"
+          />
+          {fileName && <p className="csv-import-filename">Selected: {fileName}</p>}
+          {error && <p className="csv-import-error" role="alert">{error}</p>}
+          {warning && <p className="csv-import-warning" role="status">{warning}</p>}
+          <button
+            className="btn btn-primary csv-import-submit"
+            disabled={!rows.length}
+            onClick={prepareDemoImport}
+            type="button"
+          >
+            <FileSpreadsheet size={16} />
+            <span>Prepare demo import</span>
+          </button>
+        </section>
+
+        <aside className="csv-import-card csv-import-guidance">
+          <h2>Before you import</h2>
+          <p>Use one patient per row. Phone numbers should contain 8–15 digits; spaces and punctuation are allowed.</p>
+          {invalidCount > 0 && (
+            <p className="csv-import-invalid-count">
+              {invalidCount} row{invalidCount === 1 ? "" : "s"} excluded because the name or phone number was invalid.
+            </p>
+          )}
+          <p className="csv-import-privacy">Demo preview mode: rows are validated locally in your browser and not uploaded.</p>
+        </aside>
+      </div>
+
+      {rows.length > 0 && (
+        <section aria-label="CSV preview" className="csv-import-card csv-import-preview">
+          <h2>Preview</h2>
+          <p>{rows.length} valid rows found. Showing up to five.</p>
+          <div className="csv-import-table-wrap">
+            <table className="csv-import-table">
+              <thead>
+                <tr>
+                  <th>CSV row</th>
+                  <th>Name</th>
+                  <th>Phone</th>
+                  <th>Next visit</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.slice(0, 5).map((row) => (
+                  <tr key={`${row.line}-${row.phone}`}>
+                    <td>{row.line}</td>
+                    <td><strong>{row.name}</strong></td>
+                    <td>{row.phone}</td>
+                    <td>{row.nextVisit || "Not provided"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-          <Link className="button button-soft patient-import-shortcut" to="/patients">Back to patients</Link>
-        </div>
-
-        <div className="csv-import-grid">
-          <section className="csv-import-card">
-            <h2>Choose a CSV file</h2>
-            <p>Required columns: <strong>name</strong> and <strong>phone</strong>. Optional column: <strong>next_visit</strong>.</p>
-            <label className="csv-import-label" htmlFor="patient-csv">Patient CSV</label>
-            <input
-              accept=".csv,text/csv"
-              className="csv-import-input"
-              id="patient-csv"
-              onChange={handleFileChange}
-              type="file"
-            />
-            {fileName && <p className="csv-import-filename">Selected: {fileName}</p>}
-            {error && <p className="csv-import-error" role="alert">{error}</p>}
-            {warning && <p className="csv-import-warning" role="status">{warning}</p>}
-            <button
-              className="button button-primary csv-import-submit"
-              disabled={!rows.length}
-              onClick={prepareDemoImport}
-              type="button"
-            >
-              Prepare demo import
-            </button>
-          </section>
-
-          <aside className="csv-import-card csv-import-guidance">
-            <h2>Before you import</h2>
-            <p>Use one patient per row. Phone numbers should contain 8–15 digits; spaces and punctuation are allowed.</p>
-            {invalidCount > 0 && (
-              <p className="csv-import-invalid-count">
-                {invalidCount} row{invalidCount === 1 ? "" : "s"} excluded because the name or phone number was invalid.
-              </p>
-            )}
-            <p className="csv-import-privacy">Demo only. Previewed rows are not saved. Do not upload real patient information.</p>
-          </aside>
-        </div>
-
-        {rows.length > 0 && (
-          <section aria-label="CSV preview" className="csv-import-card csv-import-preview">
-            <h2>Preview</h2>
-            <p>{rows.length} valid rows found. Showing up to five.</p>
-            <div className="csv-import-table-wrap">
-              <table className="csv-import-table">
-                <thead><tr><th>CSV row</th><th>Name</th><th>Phone</th><th>Next visit</th></tr></thead>
-                <tbody>
-                  {rows.slice(0, 5).map((row) => (
-                    <tr key={`${row.line}-${row.phone}`}>
-                      <td>{row.line}</td>
-                      <td>{row.name}</td>
-                      <td>{row.phone}</td>
-                      <td>{row.nextVisit || "Not provided"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
-        )}
-      </main>
-    </div>
+        </section>
+      )}
+    </ClinicShell>
   );
 }
