@@ -33,7 +33,7 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 .header-actions { align-items: center; display: flex; gap: 16px; }
 .sign-in-link { color: #e0daf8; font-size: 13px; text-decoration: none; }
 .sign-in-link:hover { color: var(--white); }
-.button { align-items: center; background: var(--purple); border: 1px solid var(--purple); border-radius: 6px; color: var(--white); display: inline-flex; font-size: 14px; font-weight: 650; gap: 10px; justify-content: center; min-height: 46px; padding: 0 20px; text-decoration: none; transition: background .15s, border-color .15s; }
+.button { align-items: center; background: var(--purple); border: 1px solid var(--purple); border-radius: 8px; color: var(--white); display: inline-flex; font-size: 14px; font-weight: 650; gap: 10px; justify-content: center; min-height: 46px; padding: 0 20px; text-decoration: none; transition: background .15s, border-color .15s; }
 .button:hover { background: var(--purple-dark); border-color: var(--purple-dark); }
 .button-small { background: transparent; border-color: rgba(255,255,255,.3); font-size: 12px; min-height: 36px; padding: 0 13px; }
 .button-small:hover { background: rgba(255,255,255,.1); border-color: rgba(255,255,255,.65); }
@@ -63,7 +63,7 @@ h1, h2, h3 { color: var(--ink); }
 .search-field input { background: transparent; border: 0; color: var(--ink); font-size: 14px; min-width: 0; outline: 0; padding: 0; width: 100%; }
 .search-field input::placeholder { color: #b0a8d0; }
 .clinic-location { border-left: 1px solid #e8e0f8; }
-.search-button { align-self: center; border-radius: 5px; height: 48px; min-height: 48px; padding: 0 19px; white-space: nowrap; }
+.search-button { align-self: center; border-radius: 8px; height: 48px; min-height: 48px; padding: 0 19px; white-space: nowrap; }
 .search-button > span { font-size: 19px; line-height: 1; }
 .hero-note { color: #c8b8ff; font-size: 11px; line-height: 1.5; margin: 11px 0 0; }
 .hero-illustration { display: block; height: 180px; margin: 0 auto; max-width: 1040px; width: 100%; }

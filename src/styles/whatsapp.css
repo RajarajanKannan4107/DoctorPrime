@@ -147,7 +147,7 @@
 
 .whatsapp-button {
   border: 0;
-  border-radius: 7px;
+  border-radius: 8px;
   cursor: pointer;
   font: inherit;
   font-size: 13px;
@@ -254,7 +254,7 @@
 .wa-segment button {
   background: transparent;
   border: 0;
-  border-radius: 7px;
+  border-radius: 8px;
   color: #5a4f80;
   cursor: pointer;
   font: inherit;
@@ -290,7 +290,7 @@
   align-items: flex-start;
   background: #fdfbff;
   border: 1px solid #e0d9f7;
-  border-radius: 9px;
+  border-radius: 8px;
   cursor: pointer;
   display: grid;
   font: inherit;
@@ -309,7 +309,7 @@
 .wa-lang-pills button {
   background: #fdfbff;
   border: 1px solid #d8d0f0;
-  border-radius: 999px;
+  border-radius: 8px;
   color: #4a3870;
   cursor: pointer;
   font: inherit;
@@ -400,7 +400,7 @@
 .wa-bubble-meta { align-items: center; color: #667781; display: flex; font-size: 10px; gap: 4px; justify-content: flex-end; margin-top: 4px; }
 .wa-tick { font-size: 11px; font-weight: 700; }
 .wa-tick-pending { color: #7c8d96; }
-.wa-tick-read { color: #53bdeb; }
+.wa-tick-read { color: #5e17eb; }
 
 .wa-quick-replies { margin-top: 4px; }
 .wa-qr-label { color: #54656f; display: block; font-size: 11px; font-weight: 600; margin-bottom: 6px; }
@@ -408,7 +408,7 @@
 .wa-qr-btn {
   background: #fff;
   border: 1px solid #25d366;
-  border-radius: 999px;
+  border-radius: 8px;
   color: #075e54;
   cursor: pointer;
   font: inherit;

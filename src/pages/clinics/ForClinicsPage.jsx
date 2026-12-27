@@ -142,7 +142,7 @@ export default function ForClinicsPage() {
               </a>
             )}
             <Link className="sign-in-link" to="/login">Sign in</Link>
-            <Link className="button button-small" to="/dashboard">Clinic demo</Link>
+            <Link className="button button-small" to="/clinic-demo">Clinic demo</Link>
           </div>
         </div>
       </header>
@@ -159,7 +159,7 @@ export default function ForClinicsPage() {
                   clinic update when they confirm intake or report a concern.
                 </p>
               </div>
-              <Link className="button clinic-workflow-link" to="/dashboard">Explore clinic dashboard</Link>
+              <Link className="button clinic-workflow-link" to="/clinic-demo">Explore all demos</Link>
             </div>
             <div className="clinic-workflow-steps" aria-label="Reminder workflow">
               <article className="clinic-workflow-step">

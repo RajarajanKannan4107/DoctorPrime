@@ -26,6 +26,12 @@ function displayDate(ds) {
   const [y, m, d] = ds.split("-").map(Number);
   return new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short" }).format(new Date(y, m - 1, d, 12));
 }
+function localDateString() {
+  const now = new Date();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return `${now.getFullYear()}-${month}-${day}`;
+}
 function overdueLabel(ds) {
   const [y, m, d] = ds.split("-").map(Number);
   const due = new Date(y, m - 1, d, 12);
@@ -74,6 +80,9 @@ export default function FollowUpsPage() {
   const notifRef = useRef(null);
 
   const openTasks = useMemo(() => tasks.filter(isOpen), [tasks]);
+  const highRiskCount = openTasks.filter((task) => taskRisk(task, patientById) === "high").length;
+  const overdueCount = openTasks.filter((task) => task.dueDate < localDateString()).length;
+  const resolvedCount = tasks.length - openTasks.length;
 
   const visibleTasks = useMemo(() => {
     let filtered = filter === "all"
@@ -109,7 +118,7 @@ export default function FollowUpsPage() {
   }, [notifOpen]);
 
   return (
-    <div className="app-shell">
+    <div className="app-shell followups-shell">
       {/* Sidebar */}
       <aside className={`sidebar${sidebarOpen ? " is-open" : ""}`}>
         <Link className="brand" to="/" aria-label="DoctorPrime home">
@@ -121,15 +130,15 @@ export default function FollowUpsPage() {
           <button className="nav-link" type="button" onClick={() => navigate("/dashboard")}><NavIcon name="overview" /><span>Overview</span></button>
           <button className="nav-link is-active" type="button" onClick={() => navigate("/followups")}><NavIcon name="followups" /><span>Follow-ups</span><span className="nav-count">{openTasks.length}</span></button>
           <button className="nav-link" type="button" onClick={() => navigate("/dashboard")}><NavIcon name="medication" /><span>Medication</span></button>
-        </nav>
-        <p className="nav-label nav-label-spaced">INSIGHTS</p>
-        <nav className="main-nav">
-          <button className="nav-link" type="button" onClick={() => navigate("/dashboard")}><NavIcon name="reports" /><span>Reports</span></button>
-          <Link className="nav-link" to="/whatsapp"><span aria-hidden="true">W</span><span>WhatsApp demo</span></Link>
+          <button className="nav-link" type="button" onClick={() => navigate("/dashboard", { state: { view: "reports" } })}><NavIcon name="reports" /><span>Reports</span></button>
         </nav>
         <p className="nav-label nav-label-spaced">PATIENTS</p>
         <nav className="main-nav" aria-label="Patient pages">
           <Link className="nav-link" to="/patients"><NavIcon name="patients" /><span>Patient directory</span></Link>
+        </nav>
+        <p className="nav-label nav-label-spaced">DEMO</p>
+        <nav className="main-nav" aria-label="Demo pages">
+          <Link className="nav-link" to="/clinic-demo"><span aria-hidden="true">✦</span><span>Clinic demo</span></Link>
         </nav>
         <div className="sidebar-bottom">
           <div className="privacy-note">
@@ -179,7 +188,7 @@ export default function FollowUpsPage() {
           </div>
         </header>
 
-        <div className="page-wrap">
+        <div className="page-wrap followups-page">
           <div className="page-heading">
             <div>
               <p className="eyebrow">THE RECOVERY QUEUE</p>
@@ -191,14 +200,37 @@ export default function FollowUpsPage() {
             </button>
           </div>
 
-          <div className="toolbar-card">
+          <section className="followups-summary" aria-label="Follow-up summary">
+            <article className="followup-stat">
+              <span className="followup-stat-label">Open follow-ups</span>
+              <strong>{openTasks.length}</strong>
+              <small>Need a next step</small>
+            </article>
+            <article className="followup-stat">
+              <span className="followup-stat-label">High risk</span>
+              <strong>{highRiskCount}</strong>
+              <small>Prioritised for review</small>
+            </article>
+            <article className="followup-stat">
+              <span className="followup-stat-label">Overdue</span>
+              <strong>{overdueCount}</strong>
+              <small>Past the due date</small>
+            </article>
+            <article className="followup-stat">
+              <span className="followup-stat-label">Resolved</span>
+              <strong>{resolvedCount}</strong>
+              <small>Outcome recorded</small>
+            </article>
+          </section>
+
+          <div className="toolbar-card followups-toolbar">
             <label className="search-box">
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 4.5 4.5" /></svg>
               <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search patient or reason" autoComplete="off" />
             </label>
             <div className="filter-group" role="group" aria-label="Filter follow-ups">
               {["open", "high", "all"].map((name) => (
-                <button className={`filter-chip${filter === name ? " is-selected" : ""}`} key={name} type="button" onClick={() => setFilter(name)}>
+                <button className={`filter-chip${filter === name ? " is-selected" : ""}`} key={name} type="button" aria-pressed={filter === name} onClick={() => setFilter(name)}>
                   {name === "open" ? "Open" : name === "high" ? "High risk" : "All activity"}
                   {name === "open" && <span>{openTasks.length}</span>}
                 </button>
@@ -220,18 +252,18 @@ export default function FollowUpsPage() {
                       const patient = patientById.get(task.patientId);
                       return (
                         <tr key={task.id} onClick={() => navigate(`/patient/${task.id}`)} style={{ cursor: "pointer" }}>
-                          <td>
+                              <td data-label="Patient">
                             <span className="table-patient">
                               <PatientAvatar patient={patient} />
                               <span><strong>{patient?.name}</strong><small>{patient?.condition}</small></span>
                             </span>
                           </td>
-                          <td><RiskBadge risk={taskRisk(task, patientById)} /></td>
-                          <td><span className={`queue-due${isOpen(task) ? " overdue" : ""}`}>{displayDate(task.dueDate)}<br />{overdueLabel(task.dueDate)}</span></td>
-                          <td>{task.reason}</td>
-                          <td>{task.owner}</td>
-                          <td><StatusBadge status={task.status} /></td>
-                          <td>
+                          <td data-label="Risk"><RiskBadge risk={taskRisk(task, patientById)} /></td>
+                          <td data-label="Due"><span className={`queue-due${isOpen(task) ? " overdue" : ""}`}>{displayDate(task.dueDate)}<br />{overdueLabel(task.dueDate)}</span></td>
+                          <td data-label="Reason">{task.reason}</td>
+                          <td data-label="Owner">{task.owner}</td>
+                          <td data-label="Status"><StatusBadge status={task.status} /></td>
+                          <td data-label="View">
                             <button className="row-action" type="button"
                               onClick={(e) => { e.stopPropagation(); navigate(`/patient/${task.id}`); }}
                               aria-label={`View ${patient?.name}`}>›</button>

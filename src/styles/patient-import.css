@@ -35,7 +35,7 @@
 }
 
 .patient-import-shortcut {
-  border-radius: 14px;
+  border-radius: 8px;
   text-decoration: none;
   white-space: nowrap;
 }
@@ -119,7 +119,7 @@
 }
 
 .csv-import-submit {
-  border-radius: 14px;
+  border-radius: 8px;
   margin-top: 16px;
 }
 
