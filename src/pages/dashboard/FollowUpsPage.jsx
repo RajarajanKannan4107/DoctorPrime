@@ -29,6 +29,8 @@ export default function FollowUpsPage() {
   const [error, setError] = useState("");
   const [filter, setFilter] = useState("open");
   const [query, setQuery] = useState("");
+  const [resolutionTaskId, setResolutionTaskId] = useState("");
+  const [resolutionNotes, setResolutionNotes] = useState("");
 
   async function refresh() {
     if (!doctorId) return;
@@ -117,14 +119,15 @@ export default function FollowUpsPage() {
   }
 
   async function resolveTaskAction(taskId) {
-    const notes = window.prompt("Resolution notes");
-    if (notes === null) return;
-    if (!notes.trim()) {
+    if (!resolutionNotes.trim()) {
       setError("Resolution notes are required.");
       return;
     }
     try {
-      await resolveTask(taskId, notes.trim());
+      await resolveTask(taskId, resolutionNotes.trim());
+      setResolutionTaskId("");
+      setResolutionNotes("");
+      setError("");
       await refresh();
     } catch (err) {
       setError(err.message || "Unable to resolve the task.");
@@ -178,8 +181,11 @@ export default function FollowUpsPage() {
                         <td>{item.detail}</td>
                         <td>{item.priority}</td>
                         <td>
-                          {item.task && item.task.status === "open" && <button type="button" onClick={() => startTask(item.task.id)}>Start</button>}
-                          {item.task && <button type="button" onClick={() => resolveTaskAction(item.task.id)}>Resolve</button>}
+                          {item.task && (item.task.status === "open" || item.task.status === "pending") && <button type="button" onClick={() => startTask(item.task.id)}>Start</button>}
+                          {item.task && <button type="button" onClick={() => {
+                            setResolutionTaskId(item.task.id);
+                            setResolutionNotes("");
+                          }}>Resolve</button>}
                           {item.request && role === "doctor" && <>
                             <button type="button" onClick={() => decide(item.request.id, true)}>Approve</button>
                             <button type="button" onClick={() => decide(item.request.id, false)}>Reject</button>
@@ -190,6 +196,29 @@ export default function FollowUpsPage() {
                   </tbody></table></div>
                 )}
               </section>
+              {resolutionTaskId && (
+                <section className="content-card table-card" aria-label="Resolve task">
+                  <form className="nfu-form" onSubmit={(event) => {
+                    event.preventDefault();
+                    resolveTaskAction(resolutionTaskId);
+                  }}>
+                    <div className="nfu-field">
+                      <label htmlFor="resolution-notes">Resolution notes</label>
+                      <textarea
+                        id="resolution-notes"
+                        value={resolutionNotes}
+                        onChange={(event) => setResolutionNotes(event.target.value)}
+                        required
+                        maxLength={500}
+                      />
+                    </div>
+                    <div className="nfu-actions">
+                      <button className="nfu-btn nfu-btn-cancel" type="button" onClick={() => setResolutionTaskId("")}>Cancel</button>
+                      <button className="nfu-btn nfu-btn-submit" type="submit">Resolve task</button>
+                    </div>
+                  </form>
+                </section>
+              )}
             </>
           )}
         </div>

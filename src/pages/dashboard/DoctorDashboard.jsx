@@ -312,7 +312,7 @@ export default function DoctorDashboard() {
                                 <td>{patientById.get(task.patient_id)?.full_name || "Unknown patient"}</td>
                                 <td>{task.summary}</td>
                                 <td>
-                                  {task.status === "open" && <button type="button" onClick={() => handleTaskInProgress(task.id)}>Start</button>}
+                                  {(task.status === "open" || task.status === "pending") && <button type="button" onClick={() => handleTaskInProgress(task.id)}>Start</button>}
                                   <button type="button" onClick={() => {
                                     const notes = window.prompt("Resolution notes");
                                     if (notes !== null) handleResolveTask(task.id, notes);

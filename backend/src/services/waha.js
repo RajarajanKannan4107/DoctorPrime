@@ -221,7 +221,7 @@ export function createWahaClient({ wahaUrl, wahaApiKey = "", fetchImpl = fetch }
     let result;
     try {
       result = await request(`/api/${encodeURIComponent(sessionName)}/auth/qr`, {
-        headers: { Accept: "application/json" },
+        headers: { Accept: "image/png, application/json" },
         allow404: true,
       });
     } catch (err) {

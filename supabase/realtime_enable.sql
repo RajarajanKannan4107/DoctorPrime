@@ -11,7 +11,7 @@ begin
       and tablename = 'tasks'
   ) then
     alter publication supabase_realtime add table public.tasks;
-  end;
+  end if;
 
   if not exists (
     select 1
@@ -21,7 +21,7 @@ begin
       and tablename = 'reminders'
   ) then
     alter publication supabase_realtime add table public.reminders;
-  end;
+  end if;
 
   if not exists (
     select 1
@@ -31,6 +31,6 @@ begin
       and tablename = 'reschedule_requests'
   ) then
     alter publication supabase_realtime add table public.reschedule_requests;
-  end;
+  end if;
 end
 $$;

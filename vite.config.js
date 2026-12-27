@@ -9,5 +9,13 @@ export default defineConfig({
     port: 5174,
     strictPort: true,
     historyApiFallback: true,
+    watch: {
+      ignored: [
+        "**/.sessions/**",
+        "**/.media/**",
+        "**/waha*/**",
+        "**/n8n*/**",
+      ],
+    },
   },
 });
