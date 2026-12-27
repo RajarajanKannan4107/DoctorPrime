@@ -1,16 +1,31 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import logoUrl from "../../assets/doctorprime-logo.png";
+import {
+  AlertTriangle,
+  ArrowRight,
+  FileSpreadsheet,
+  Phone,
+  Search,
+  UserPlus,
+  Users,
+} from "lucide-react";
+import ClinicShell from "../../components/ClinicShell.jsx";
 import { useAuth } from "../../context/AuthContext";
 import { getPatientDoctorId, listPatients } from "../../services/patientService";
 
-function initials(name) {
+function initials(name = "") {
   return name
     .split(/\s+/)
+    .filter(Boolean)
     .slice(0, 2)
     .map((part) => part[0])
     .join("")
-    .toUpperCase();
+    .toUpperCase() || "PT";
+}
+
+function displayDate(value) {
+  if (!value) return "Recently added";
+  return new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric" }).format(new Date(value));
 }
 
 export default function PatientListPage() {
@@ -19,9 +34,9 @@ export default function PatientListPage() {
   const doctorId = getPatientDoctorId(profile, role);
   const [patients, setPatients] = useState([]);
   const [query, setQuery] = useState("");
+  const [consentFilter, setConsentFilter] = useState("all");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   useEffect(() => {
     if (!doctorId) {
@@ -49,79 +64,116 @@ export default function PatientListPage() {
     };
   }, [doctorId]);
 
+  const counts = useMemo(() => {
+    const granted = patients.filter((p) => p.consent_status === "granted").length;
+    const optedOut = patients.filter((p) => p.consent_status === "opted_out").length;
+    const pending = patients.length - granted - optedOut;
+    return { all: patients.length, granted, pending, opted_out: optedOut };
+  }, [patients]);
+
   const visiblePatients = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
-    if (!normalizedQuery) return patients;
-    return patients.filter((patient) =>
-      `${patient.full_name} ${patient.id} ${patient.phone_number || ""}`
-        .toLowerCase()
-        .includes(normalizedQuery)
-    );
-  }, [patients, query]);
+    return patients
+      .filter((patient) => {
+        if (consentFilter === "granted") return patient.consent_status === "granted";
+        if (consentFilter === "opted_out") return patient.consent_status === "opted_out";
+        if (consentFilter === "pending") {
+          return patient.consent_status !== "granted" && patient.consent_status !== "opted_out";
+        }
+        return true;
+      })
+      .filter((patient) =>
+        !normalizedQuery
+        || `${patient.full_name} ${patient.id} ${patient.phone_number || ""}`
+          .toLowerCase()
+          .includes(normalizedQuery)
+      );
+  }, [patients, query, consentFilter]);
 
   return (
-    <div className={`app-shell patients-page${sidebarOpen ? " patients-sidebar-open" : ""}`}>
-      <aside className={`sidebar${sidebarOpen ? " is-open" : ""}`} id="sidebar">
-        <Link className="brand" to="/" aria-label="DoctorPrime home">
-          <img className="brand-logo" src={logoUrl} alt="DoctorPrime" />
-        </Link>
-        <p className="nav-label">CLINIC WORKSPACE</p>
-        <nav className="main-nav" aria-label="Clinic workspace">
-          <Link className="nav-link" to="/dashboard"><span aria-hidden="true">▦</span><span>Dashboard</span></Link>
-          <Link aria-current="page" className="nav-link is-active" to="/patients"><span aria-hidden="true">♙</span><span>Patient directory</span></Link>
-        </nav>
-      </aside>
-
-      <main className="main-content">
-        <header className="topbar">
-          <button
-            aria-expanded={sidebarOpen}
-            aria-label={sidebarOpen ? "Close navigation" : "Open navigation"}
-            className="mobile-menu"
-            onClick={() => setSidebarOpen((open) => !open)}
-            type="button"
-          >
-            <span /><span /><span />
-          </button>
-          <div className="breadcrumbs"><span>{role === "staff" ? "Staff workspace" : "Doctor workspace"}</span><span className="crumb-slash">/</span><strong>Patients</strong></div>
-          <div className="topbar-actions">
-            <button className="new-patient-topbar-btn" type="button" onClick={() => navigate("/patients/new", { state: { from: "/patients" } })}>
-              <span>+</span> New patient
-            </button>
+    <ClinicShell section="Patients" title="Patient directory" activeNav="patients">
+      <div className="patients-page">
+        <div className="page-heading">
+          <div>
+            <p className="eyebrow">PATIENT RECORDS</p>
+            <h1>Patient directory</h1>
+            <p className="page-subtitle">Search, review consent status, and open individual clinical records.</p>
           </div>
-        </header>
+          <div className="page-heading-actions">
+            <Link className="btn btn-secondary btn-sm" to="/patients/import">
+              <FileSpreadsheet size={15} />
+              <span>Import CSV</span>
+            </Link>
+            <Link className="btn btn-primary btn-sm" to="/patients/new" state={{ from: "/patients" }}>
+              <UserPlus size={15} />
+              <span>New patient</span>
+            </Link>
+          </div>
+        </div>
 
-        <div className="page-wrap">
-          <div className="page-heading">
-            <div>
-              <p className="eyebrow">PATIENT RECORDS</p>
-              <h1>Patient directory</h1>
-              <p className="page-subtitle">Search and review clinic patient records.</p>
+        {loading ? (
+          <div className="content-card">
+            <div className="empty-state">
+              <span className="dp-auth-spinner" aria-hidden="true" />
+              <strong>Loading patients…</strong>
             </div>
           </div>
+        ) : error ? (
+          <div className="content-card">
+            <div className="empty-state" role="alert">
+              <span className="empty-state-icon"><AlertTriangle size={20} /></span>
+              <strong>Unable to load patients</strong>
+              <p>{error}</p>
+            </div>
+          </div>
+        ) : (
+          <>
+            <section className="toolbar-card" aria-label="Patient search and filters">
+              <label className="search-box">
+                <Search size={16} aria-hidden="true" />
+                <input
+                  aria-label="Search patients"
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder="Search name, phone, or ID"
+                  type="search"
+                  value={query}
+                />
+              </label>
 
-          {loading ? (
-            <div className="empty-state"><strong>Loading patients…</strong></div>
-          ) : error ? (
-            <div className="empty-state" role="alert"><strong>Unable to load patients</strong><p>{error}</p></div>
-          ) : (
-            <>
-              <section className="toolbar-card" aria-label="Patient search">
-                <label className="search-box">
-                  <input
-                    aria-label="Search patients"
-                    onChange={(event) => setQuery(event.target.value)}
-                    placeholder="Search name, patient ID, or phone"
-                    type="search"
-                    value={query}
-                  />
-                </label>
-                <span className="patients-result-count">{visiblePatients.length} records</span>
-              </section>
+              <div className="filter-group">
+                {[
+                  ["all", "All", counts.all],
+                  ["granted", "Granted", counts.granted],
+                  ["pending", "Pending", counts.pending],
+                  ["opted_out", "Opted out", counts.opted_out],
+                ].map(([key, label, count]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    className={`filter-chip${consentFilter === key ? " is-selected" : ""}`}
+                    onClick={() => setConsentFilter(key)}
+                  >
+                    {label} <span>{count}</span>
+                  </button>
+                ))}
+              </div>
+            </section>
 
-              {visiblePatients.length ? (
-                <section className="patient-grid" aria-label="Patient records">
-                  {visiblePatients.map((patient) => (
+            {visiblePatients.length ? (
+              <section className="patient-grid" aria-label="Patient records">
+                {visiblePatients.map((patient) => {
+                  const status = patient.consent_status || "pending";
+                  const badgeClass = status === "granted"
+                    ? "badge-emerald"
+                    : status === "opted_out"
+                      ? "badge-rose"
+                      : "badge-amber";
+                  const label = status === "granted"
+                    ? "Consent granted"
+                    : status === "opted_out"
+                      ? "Opted out"
+                      : "Consent pending";
+                  return (
                     <article
                       className="patient-card"
                       key={patient.id}
@@ -129,30 +181,53 @@ export default function PatientListPage() {
                       tabIndex={0}
                       onClick={() => navigate(`/patient/${patient.id}`)}
                       onKeyDown={(event) => {
-                        if (event.key === "Enter" || event.key === " ") navigate(`/patient/${patient.id}`);
+                        if (event.key === "Enter" || event.key === " ") {
+                          event.preventDefault();
+                          navigate(`/patient/${patient.id}`);
+                        }
                       }}
                     >
                       <div className="patient-card-top">
                         <span className="patient-avatar">{initials(patient.full_name)}</span>
-                        <span className="risk-pill risk-normal">
-                          {patient.consent_status === "consented"
-                            ? "Consent confirmed"
-                            : patient.consent_status || "Consent not set"}
+                        <span className={`badge badge-dot ${badgeClass}`}>
+                          {label}
                         </span>
                       </div>
+
                       <h2>{patient.full_name}</h2>
-                      <div className="patient-card-detail"><span>Patient ID</span><strong>{patient.id}</strong></div>
-                      <small className="patient-phone">{patient.phone_number || "No phone recorded"}</small>
+                      <small className="patient-phone" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                        <Phone size={12} aria-hidden="true" />
+                        <span>{patient.phone_number || "No phone recorded"}</span>
+                      </small>
+
+                      <div className="patients-card-footer">
+                        <span>Added {displayDate(patient.created_at)}</span>
+                        <span className="patients-card-link">
+                          <span>View record</span>
+                          <ArrowRight size={13} aria-hidden="true" />
+                        </span>
+                      </div>
                     </article>
-                  ))}
-                </section>
-              ) : (
-                <div className="empty-state"><span>⌕</span><strong>No patients found</strong><p>{query ? "Try another search." : "No patients are recorded for this clinic."}</p></div>
-              )}
-            </>
-          )}
-        </div>
-      </main>
-    </div>
+                  );
+                })}
+              </section>
+            ) : (
+              <div className="content-card">
+                <div className="empty-state">
+                  <span className="empty-state-icon"><Users size={20} /></span>
+                  <strong>No patients found</strong>
+                  <p>{query ? "Try another name or phone number." : "Add your first patient to get started."}</p>
+                  {!query && (
+                    <Link className="btn btn-primary btn-sm" to="/patients/new" state={{ from: "/patients" }}>
+                      <UserPlus size={14} /> Add patient
+                    </Link>
+                  )}
+                </div>
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </ClinicShell>
   );
 }

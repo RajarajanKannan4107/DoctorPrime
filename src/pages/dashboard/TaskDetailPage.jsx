@@ -1,16 +1,77 @@
-import React, { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import {
+  AlertTriangle,
+  ArrowLeft,
+  BellRing,
+  Calendar,
+  Check,
+  ClipboardCheck,
+  Clock,
+  ExternalLink,
+  FileText,
+  Pencil,
+  Phone,
+  Pill,
+  Plus,
+  ScanLine,
+  X,
+} from "lucide-react";
+import toast from "react-hot-toast";
+import ClinicShell from "../../components/ClinicShell.jsx";
 import { useAuth } from "../../context/AuthContext";
 import {
+  createFollowUp,
+  createScan,
   getClinicDoctorId,
   getReportSignedUrl,
   loadPatientRecord,
-  createScan,
+  subscribePatientUpdates,
+  updateFollowUp,
+  updateFollowUpStatus,
 } from "../../services/clinicService";
 
-function displayDate(value) {
+function initials(name = "") {
+  return name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase() || "PT";
+}
+
+function displayDate(value, withTime = false) {
   if (!value) return "Not recorded";
-  return new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric" }).format(new Date(value));
+  return new Intl.DateTimeFormat("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    ...(withTime ? { hour: "2-digit", minute: "2-digit" } : {}),
+  }).format(new Date(value));
+}
+
+function todayIsoDate() {
+  const now = new Date();
+  const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
+  return local.toISOString().slice(0, 10);
+}
+
+function consentLabel(status) {
+  if (status === "granted") return "Consent granted";
+  if (status === "opted_out") return "Opted out";
+  return "Consent pending";
+}
+
+function consentBadgeClass(status) {
+  if (status === "granted") return "badge-emerald";
+  if (status === "opted_out") return "badge-rose";
+  return "badge-amber";
+}
+
+function statusBadge(status = "") {
+  const normalized = status.toLowerCase();
+  if (["completed", "confirmed", "resolved", "granted", "active", "delivered", "read"].includes(normalized)) {
+    return "badge-emerald";
+  }
+  if (["sent"].includes(normalized)) return "badge-purple";
+  if (["cancelled", "missed", "failed", "opted_out", "declined"].includes(normalized)) return "badge-rose";
+  if (["scheduled", "pending", "in_progress", "waiting"].includes(normalized)) return "badge-amber";
+  return "badge-neutral";
 }
 
 export default function TaskDetailPage() {
@@ -21,44 +82,141 @@ export default function TaskDetailPage() {
   const [record, setRecord] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+
+  // Add follow-up state
+  const [showAddFollowUp, setShowAddFollowUp] = useState(false);
+  const [newDueDate, setNewDueDate] = useState(todayIsoDate);
+  const [newReason, setNewReason] = useState("");
+  const [addFollowUpBusy, setAddFollowUpBusy] = useState(false);
+
+  // Edit follow-up state
+  const [editingId, setEditingId] = useState("");
+  const [editDueDate, setEditDueDate] = useState("");
+  const [editReason, setEditReason] = useState("");
+  const [followUpBusyId, setFollowUpBusyId] = useState("");
+
+  // Scan state
   const [scanName, setScanName] = useState("");
   const [scanReason, setScanReason] = useState("");
   const [scanTime, setScanTime] = useState("");
   const [scanExplanation, setScanExplanation] = useState("");
+  const [scanBusy, setScanBusy] = useState(false);
+
+  const fetchRecord = useCallback(async ({ silent = false } = {}) => {
+    if (!doctorId || !id) return;
+    if (!silent) setLoading(true);
+    setError("");
+    try {
+      setRecord(await loadPatientRecord(id, doctorId));
+    } catch (err) {
+      if (!silent) setError(err.message || "Unable to load patient record.");
+    } finally {
+      if (!silent) setLoading(false);
+    }
+  }, [doctorId, id]);
 
   useEffect(() => {
-    if (!doctorId || !id) return;
-    let active = true;
-    setLoading(true);
-    loadPatientRecord(id, doctorId)
-      .then((data) => {
-        if (active) setRecord(data);
-      })
-      .catch((err) => {
-        if (active) setError(err.message || "Unable to load patient record.");
-      })
-      .finally(() => {
-        if (active) setLoading(false);
+    fetchRecord();
+  }, [fetchRecord]);
+
+  useEffect(() => {
+    if (!doctorId || !id) return undefined;
+    return subscribePatientUpdates(id, () => fetchRecord({ silent: true }));
+  }, [doctorId, id, fetchRecord]);
+
+  const reminderByFollowUpId = useMemo(() => {
+    const map = new Map();
+    for (const reminder of record?.reminders || []) {
+      if (reminder.follow_up_id && !map.has(reminder.follow_up_id)) {
+        map.set(reminder.follow_up_id, reminder);
+      }
+    }
+    return map;
+  }, [record?.reminders]);
+
+  async function handleAddFollowUp(event) {
+    event.preventDefault();
+    if (!newDueDate || !newReason.trim()) {
+      toast.error("Enter a due date and reason for the follow-up.");
+      return;
+    }
+    setAddFollowUpBusy(true);
+    try {
+      await createFollowUp({
+        doctorId,
+        patientId: id,
+        dueDate: newDueDate,
+        reason: newReason.trim(),
       });
-    return () => {
-      active = false;
-    };
-  }, [doctorId, id]);
+      toast.success("Follow-up added");
+      setNewReason("");
+      setNewDueDate(todayIsoDate());
+      setShowAddFollowUp(false);
+      await fetchRecord({ silent: true });
+    } catch (err) {
+      toast.error(err.message || "Unable to add follow-up.");
+    } finally {
+      setAddFollowUpBusy(false);
+    }
+  }
+
+  function startEditFollowUp(item) {
+    setEditingId(item.id);
+    setEditDueDate(item.due_date ? String(item.due_date).slice(0, 10) : todayIsoDate());
+    setEditReason(item.reason || "");
+  }
+
+  async function handleSaveFollowUp(event, followUpId) {
+    event.preventDefault();
+    if (!editDueDate || !editReason.trim()) {
+      toast.error("Due date and reason are required.");
+      return;
+    }
+    setFollowUpBusyId(followUpId);
+    try {
+      await updateFollowUp(followUpId, {
+        dueDate: editDueDate,
+        reason: editReason.trim(),
+      });
+      toast.success("Follow-up updated");
+      setEditingId("");
+      await fetchRecord({ silent: true });
+    } catch (err) {
+      toast.error(err.message || "Unable to update follow-up.");
+    } finally {
+      setFollowUpBusyId("");
+    }
+  }
+
+  async function handleFollowUpStatus(followUpId, status) {
+    setFollowUpBusyId(followUpId);
+    try {
+      await updateFollowUpStatus(followUpId, status);
+      toast.success(status === "completed" ? "Follow-up marked completed" : "Follow-up cancelled");
+      if (editingId === followUpId) setEditingId("");
+      await fetchRecord({ silent: true });
+    } catch (err) {
+      toast.error(err.message || "Unable to update follow-up status.");
+    } finally {
+      setFollowUpBusyId("");
+    }
+  }
 
   async function openReport(report) {
     try {
       window.open(await getReportSignedUrl(report.storage_path), "_blank", "noopener,noreferrer");
     } catch (err) {
-      setError(err.message || "Unable to open report.");
+      toast.error(err.message || "Unable to open report.");
     }
   }
 
   async function handleScan(event) {
     event.preventDefault();
     if (!scanName.trim() || !scanReason.trim() || !scanExplanation.trim()) {
-      setError("Enter scan name, reason, and approved explanation.");
+      toast.error("Enter scan name, reason, and approved explanation.");
       return;
     }
+    setScanBusy(true);
     try {
       await createScan({
         doctorId,
@@ -68,90 +226,506 @@ export default function TaskDetailPage() {
         scheduledAt: scanTime ? new Date(scanTime).toISOString() : null,
         approvedExplanation: scanExplanation.trim(),
       });
+      toast.success("Scan scheduled");
       setScanName("");
       setScanReason("");
       setScanTime("");
       setScanExplanation("");
-      const nextRecord = await loadPatientRecord(id, doctorId);
-      setRecord(nextRecord);
+      await fetchRecord({ silent: true });
     } catch (err) {
-      setError(err.message || "Unable to add scan.");
+      toast.error(err.message || "Unable to add scan.");
+    } finally {
+      setScanBusy(false);
     }
   }
 
+  const patientName = record?.patient?.full_name || "Patient record";
+  const consentStatus = record?.patient?.consent_status || "pending";
+  const hasConsent = consentStatus === "granted";
+
   return (
-    <div className="td-shell">
-      <header className="td-header">
-        <button className="nfu-back" type="button" onClick={() => navigate("/patients")}>← Patients</button>
-        <div className="td-header-patient">
-          <div>
-            <h1>{record?.patient?.full_name || "Patient record"}</h1>
+    <ClinicShell
+      section="Patients"
+      title={patientName}
+      activeNav="patients"
+      actions={
+        <button type="button" className="btn btn-secondary btn-sm" onClick={() => navigate("/patients")}>
+          <ArrowLeft size={15} />
+          <span>Back to patients</span>
+        </button>
+      }
+    >
+      {loading ? (
+        <div className="content-card">
+          <div className="empty-state">
+            <span className="dp-auth-spinner" aria-hidden="true" />
+            <strong>Loading patient record…</strong>
           </div>
         </div>
-      </header>
-      <main className="td-main">
-        {loading ? <div className="empty-state"><strong>Loading patient record…</strong></div> : error ? (
-          <div className="empty-state" role="alert"><strong>Unable to load patient record</strong><p>{error}</p></div>
-        ) : record && (
+      ) : error ? (
+        <div className="content-card">
+          <div className="empty-state" role="alert">
+            <span className="empty-state-icon"><AlertTriangle size={20} /></span>
+            <strong>Unable to load patient record</strong>
+            <p>{error}</p>
+            <Link className="btn btn-secondary btn-sm" to="/patients">Return to directory</Link>
+          </div>
+        </div>
+      ) : record && (
+        <>
+          <section className="td-hero-card">
+            <div className="td-hero-person">
+              <span className="td-hero-avatar">{initials(record.patient.full_name)}</span>
+              <div className="td-hero-meta">
+                <div className="td-hero-title">
+                  <h1>{record.patient.full_name}</h1>
+                  <span className={`badge badge-dot ${consentBadgeClass(consentStatus)}`}>
+                    {consentLabel(consentStatus)}
+                  </span>
+                </div>
+                <div className="td-hero-sub">
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                    <Phone size={14} aria-hidden="true" />
+                    {record.patient.phone_number || "No phone recorded"}
+                  </span>
+                  <span>·</span>
+                  <span>Added {displayDate(record.patient.created_at)}</span>
+                </div>
+              </div>
+            </div>
+            <div className="page-heading-actions">
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => setShowAddFollowUp((open) => !open)}
+              >
+                <Plus size={15} />
+                <span>Add follow-up</span>
+              </button>
+              <Link className="btn btn-primary btn-sm" to="/dashboard?view=medication">
+                Add medication
+              </Link>
+            </div>
+          </section>
+
+          {!hasConsent && (
+            <div
+              className={`consent-warning-banner${consentStatus === "opted_out" ? " is-opted-out" : ""}`}
+              role="alert"
+            >
+              <AlertTriangle size={18} style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
+              <div>
+                <strong>
+                  {consentStatus === "opted_out"
+                    ? "Patient opted out of WhatsApp reminders"
+                    : "WhatsApp reminder consent is not granted"}
+                </strong>
+                <p>
+                  {consentStatus === "opted_out"
+                    ? "Consent status is opted_out. You can still add and track follow-ups here, but no automated WhatsApp reminder will be created."
+                    : `Consent status is "${consentStatus}". No WhatsApp reminder will be created for follow-ups until consent_status is granted.`}
+                </p>
+              </div>
+            </div>
+          )}
+
           <div className="td-grid">
             <div className="td-left">
               <section className="td-section">
-                <h2 className="td-section-title">Patient</h2>
-                <p>{record.patient.full_name}</p>
-                <p>{record.patient.phone_number}</p>
-                <p>
-                  Consent:{" "}
-                  {record.patient.consent_status === "consented"
-                    ? "Confirmed"
-                    : record.patient.consent_status || "Not set"}
-                </p>
-              </section>
-              <section className="td-section">
-                <h2 className="td-section-title">Appointments</h2>
-                {record.appointments.length ? record.appointments.map((item) => (
-                  <p key={item.id}>{displayDate(item.scheduled_at)} · {item.status}</p>
-                )) : <p>No appointments.</p>}
-              </section>
-              <section className="td-section">
-                <h2 className="td-section-title">Follow-ups</h2>
-                {record.followUps.length ? record.followUps.map((item) => (
-                  <p key={item.id}>{displayDate(item.due_date)} · {item.reason} · {item.status}</p>
-                )) : <p>No follow-ups.</p>}
-              </section>
-              <section className="td-section">
-                <h2 className="td-section-title">Medication schedules</h2>
-                {record.medicationSchedules.length ? record.medicationSchedules.map((item) => (
-                  <p key={item.id}>{item.medicine_name} · {item.dose} · {item.active ? "active" : "inactive"}</p>
-                )) : <p>No medication schedules.</p>}
-              </section>
-              <section className="td-section">
-                <h2 className="td-section-title">Scans</h2>
-                {record.scans.length ? record.scans.map((item) => (
-                  <p key={item.id}>{item.scan_name} · {item.status}</p>
-                )) : <p>No scans.</p>}
-                {role === "doctor" && (
-                  <form className="nfu-form" onSubmit={handleScan}>
-                    <div className="nfu-field"><label htmlFor="scan-name">Scan name</label><input id="scan-name" value={scanName} onChange={(event) => setScanName(event.target.value)} /></div>
-                    <div className="nfu-field"><label htmlFor="scan-reason">Reason</label><input id="scan-reason" value={scanReason} onChange={(event) => setScanReason(event.target.value)} /></div>
-                    <div className="nfu-field"><label htmlFor="scan-time">Scheduled time</label><input id="scan-time" type="datetime-local" value={scanTime} onChange={(event) => setScanTime(event.target.value)} /></div>
-                    <div className="nfu-field"><label htmlFor="scan-explanation">Approved explanation</label><textarea id="scan-explanation" value={scanExplanation} onChange={(event) => setScanExplanation(event.target.value)} /></div>
-                    <button className="nfu-btn nfu-btn-submit" type="submit">Add scan</button>
+                <div className="td-section-head">
+                  <h2 className="td-section-title" style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <ClipboardCheck size={17} style={{ color: "var(--purple)" }} aria-hidden="true" />
+                    <span>Follow-ups</span>
+                    <span className="badge badge-purple">{record.followUps.length}</span>
+                  </h2>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <span className="live-pill" title="Subscribed to Supabase Realtime updates">Live</span>
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-xs"
+                      onClick={() => setShowAddFollowUp((open) => !open)}
+                    >
+                      <Plus size={13} />
+                      <span>{showAddFollowUp ? "Close" : "Add follow-up"}</span>
+                    </button>
+                  </div>
+                </div>
+
+                {showAddFollowUp && (
+                  <form className="fu-inline-form" onSubmit={handleAddFollowUp}>
+                    <div className="nfu-row">
+                      <div className="nfu-field">
+                        <label htmlFor="patient-fu-date">Due date</label>
+                        <input
+                          id="patient-fu-date"
+                          type="date"
+                          value={newDueDate}
+                          onChange={(event) => setNewDueDate(event.target.value)}
+                          required
+                        />
+                      </div>
+                      <div className="nfu-field">
+                        <label htmlFor="patient-fu-reason">Reason</label>
+                        <input
+                          id="patient-fu-reason"
+                          type="text"
+                          maxLength={100}
+                          placeholder="e.g. Post-op review or blood pressure check"
+                          value={newReason}
+                          onChange={(event) => setNewReason(event.target.value)}
+                          required
+                        />
+                      </div>
+                    </div>
+                    <div className="nfu-actions">
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={() => setShowAddFollowUp(false)}
+                        disabled={addFollowUpBusy}
+                      >
+                        Cancel
+                      </button>
+                      <button type="submit" className="btn btn-primary btn-sm" disabled={addFollowUpBusy}>
+                        {addFollowUpBusy ? "Saving…" : "Save follow-up"}
+                      </button>
+                    </div>
                   </form>
                 )}
-              </section>
-              <section className="td-section">
-                <h2 className="td-section-title">Reports</h2>
-                {record.reports.length ? record.reports.map((report) => (
-                  <p key={report.id}>
-                    {report.title} · {displayDate(report.report_date)}{" "}
-                    <button type="button" onClick={() => openReport(report)}>Open</button>
+
+                {record.followUps.length ? (
+                  <div className="td-record-list">
+                    {record.followUps.map((item) => {
+                      const reminder = reminderByFollowUpId.get(item.id);
+                      const isEditing = editingId === item.id;
+                      const isBusy = followUpBusyId === item.id;
+                      const isClosed = item.status === "completed" || item.status === "cancelled";
+
+                      return (
+                        <div className="fu-card" key={item.id}>
+                          {isEditing ? (
+                            <form onSubmit={(event) => handleSaveFollowUp(event, item.id)}>
+                              <div className="nfu-row">
+                                <div className="nfu-field">
+                                  <label htmlFor={`edit-date-${item.id}`}>Due date</label>
+                                  <input
+                                    id={`edit-date-${item.id}`}
+                                    type="date"
+                                    value={editDueDate}
+                                    onChange={(event) => setEditDueDate(event.target.value)}
+                                    required
+                                  />
+                                </div>
+                                <div className="nfu-field">
+                                  <label htmlFor={`edit-reason-${item.id}`}>Reason</label>
+                                  <input
+                                    id={`edit-reason-${item.id}`}
+                                    type="text"
+                                    maxLength={100}
+                                    value={editReason}
+                                    onChange={(event) => setEditReason(event.target.value)}
+                                    required
+                                  />
+                                </div>
+                              </div>
+                              <div className="nfu-actions">
+                                <button
+                                  type="button"
+                                  className="btn btn-secondary btn-xs"
+                                  onClick={() => setEditingId("")}
+                                  disabled={isBusy}
+                                >
+                                  Cancel
+                                </button>
+                                <button type="submit" className="btn btn-primary btn-xs" disabled={isBusy}>
+                                  {isBusy ? "Saving…" : "Save changes"}
+                                </button>
+                              </div>
+                            </form>
+                          ) : (
+                            <div className="fu-card-top">
+                              <div>
+                                <span className="fu-card-title">{item.reason}</span>
+                                <span className="fu-card-meta">Due {displayDate(item.due_date)}</span>
+                              </div>
+                              <div className="fu-card-actions">
+                                <span className={`badge badge-dot ${statusBadge(item.status)}`}>
+                                  {item.status}
+                                </span>
+                                {!isClosed && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      className="btn btn-secondary btn-xs"
+                                      disabled={isBusy}
+                                      onClick={() => startEditFollowUp(item)}
+                                    >
+                                      <Pencil size={12} />
+                                      <span>Edit</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="btn btn-success btn-xs"
+                                      disabled={isBusy}
+                                      onClick={() => handleFollowUpStatus(item.id, "completed")}
+                                    >
+                                      <Check size={12} />
+                                      <span>Complete</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="btn btn-danger btn-xs"
+                                      disabled={isBusy}
+                                      onClick={() => handleFollowUpStatus(item.id, "cancelled")}
+                                    >
+                                      <X size={12} />
+                                      <span>Cancel</span>
+                                    </button>
+                                  </>
+                                )}
+                              </div>
+                            </div>
+                          )}
+
+                          <div className="fu-reminder-strip">
+                            {reminder ? (
+                              <>
+                                <div className="fu-reminder-meta">
+                                  <span>
+                                    <Clock size={13} aria-hidden="true" />
+                                    Scheduled: <strong>{displayDate(reminder.scheduled_at, true)}</strong>
+                                  </span>
+                                  {reminder.sent_at && (
+                                    <span>
+                                      <BellRing size={13} aria-hidden="true" />
+                                      Sent: <strong>{displayDate(reminder.sent_at, true)}</strong>
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="fu-reminder-badges">
+                                  <span className={`badge badge-dot ${statusBadge(reminder.delivery_status || "pending")}`}>
+                                    Delivery: {reminder.delivery_status || "pending"}
+                                  </span>
+                                  <span className={`badge ${statusBadge(reminder.reply_status || "none")}`}>
+                                    Reply: {reminder.reply_status || "none"}
+                                  </span>
+                                </div>
+                              </>
+                            ) : (
+                              <span className="cell-muted" style={{ fontSize: 12 }}>
+                                {!hasConsent
+                                  ? "No reminder created (patient consent is not granted)."
+                                  : item.status === "cancelled"
+                                    ? "No active reminder (follow-up cancelled)."
+                                    : "No reminder record yet — waiting for database trigger."}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <p className="cell-muted" style={{ margin: 0 }}>
+                    No follow-ups recorded yet. Click Add follow-up above to schedule one.
                   </p>
-                )) : <p>No reports.</p>}
+                )}
+              </section>
+
+              <section className="td-section">
+                <div className="td-section-head">
+                  <h2 className="td-section-title" style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <Calendar size={17} style={{ color: "var(--purple)" }} aria-hidden="true" />
+                    <span>Appointments</span>
+                  </h2>
+                  <span className="badge badge-purple">{record.appointments.length}</span>
+                </div>
+                {record.appointments.length ? (
+                  <div className="td-record-list">
+                    {record.appointments.map((item) => (
+                      <div className="td-record-item" key={item.id}>
+                        <div>
+                          <strong>{displayDate(item.scheduled_at, true)}</strong>
+                          <small>{item.notes || `With ${item.doctor_name}`}</small>
+                        </div>
+                        <span className={`badge badge-dot ${statusBadge(item.status)}`}>{item.status}</span>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="cell-muted" style={{ margin: 0 }}>No appointments recorded yet.</p>
+                )}
+              </section>
+
+              <section className="td-section">
+                <div className="td-section-head">
+                  <h2 className="td-section-title" style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <Pill size={17} style={{ color: "var(--purple)" }} aria-hidden="true" />
+                    <span>Medication schedules</span>
+                  </h2>
+                  <span className="badge badge-purple">{record.medicationSchedules.length}</span>
+                </div>
+                {record.medicationSchedules.length ? (
+                  <div className="td-record-list">
+                    {record.medicationSchedules.map((item) => {
+                      const slots = [
+                        item.breakfast && "Breakfast",
+                        item.lunch && "Lunch",
+                        item.dinner && "Dinner",
+                      ].filter(Boolean);
+                      return (
+                        <div className="td-record-item" key={item.id}>
+                          <div>
+                            <strong>{item.medicine_name} · {item.dose}</strong>
+                            <small>
+                              {slots.length ? slots.join(", ") : "No meal slot"} · Started {displayDate(item.start_date)}
+                            </small>
+                          </div>
+                          <span className={`badge badge-dot ${item.active ? "badge-emerald" : "badge-neutral"}`}>
+                            {item.active ? "Active" : "Inactive"}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <p className="cell-muted" style={{ margin: 0 }}>No medication schedules recorded.</p>
+                )}
+              </section>
+
+              <section className="td-section">
+                <div className="td-section-head">
+                  <h2 className="td-section-title" style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <ScanLine size={17} style={{ color: "var(--purple)" }} aria-hidden="true" />
+                    <span>Scans & imaging</span>
+                  </h2>
+                  <span className="badge badge-purple">{record.scans.length}</span>
+                </div>
+                {record.scans.length ? (
+                  <div className="td-record-list">
+                    {record.scans.map((item) => (
+                      <div className="td-record-item" key={item.id}>
+                        <div>
+                          <strong>{item.scan_name}</strong>
+                          <small>{item.reason}{item.scheduled_at ? ` · ${displayDate(item.scheduled_at, true)}` : ""}</small>
+                        </div>
+                        <span className={`badge badge-dot ${statusBadge(item.status)}`}>{item.status}</span>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="cell-muted" style={{ margin: 0 }}>No scans scheduled.</p>
+                )}
+              </section>
+
+              <section className="td-section">
+                <div className="td-section-head">
+                  <h2 className="td-section-title" style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <FileText size={17} style={{ color: "var(--purple)" }} aria-hidden="true" />
+                    <span>Reports</span>
+                  </h2>
+                  <span className="badge badge-purple">{record.reports.length}</span>
+                </div>
+                {record.reports.length ? (
+                  <div className="td-record-list">
+                    {record.reports.map((report) => (
+                      <div className="td-record-item" key={report.id}>
+                        <div>
+                          <strong>{report.title}</strong>
+                          <small>Dated {displayDate(report.report_date)}</small>
+                        </div>
+                        <button type="button" className="btn btn-secondary btn-xs" onClick={() => openReport(report)}>
+                          <span>Open</span>
+                          <ExternalLink size={12} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="cell-muted" style={{ margin: 0 }}>No reports uploaded for this patient.</p>
+                )}
               </section>
             </div>
+
+            <aside className="td-right">
+              <section className="td-section">
+                <h2 className="td-section-title" style={{ marginBottom: 10 }}>Patient summary</h2>
+                <div className="td-detail-row">
+                  <span>Full name</span>
+                  <strong>{record.patient.full_name}</strong>
+                </div>
+                <div className="td-detail-row">
+                  <span>WhatsApp number</span>
+                  <strong>{record.patient.phone_number || "Not set"}</strong>
+                </div>
+                <div className="td-detail-row">
+                  <span>Consent status</span>
+                  <strong>{consentStatus}</strong>
+                </div>
+                <div className="td-detail-row">
+                  <span>Missed-dose threshold</span>
+                  <strong>{record.patient.med_miss_threshold ?? 3} doses</strong>
+                </div>
+                <div className="td-detail-row">
+                  <span>WhatsApp verified</span>
+                  <strong>{record.patient.whatsapp_verified ? "Verified" : "Pending"}</strong>
+                </div>
+              </section>
+
+              {role === "doctor" && (
+                <section className="td-section">
+                  <h2 className="td-section-title" style={{ marginBottom: 6 }}>Order a scan</h2>
+                  <p className="card-description" style={{ marginBottom: 14 }}>
+                    Include a patient-friendly approved explanation.
+                  </p>
+                  <form onSubmit={handleScan}>
+                    <div className="nfu-field">
+                      <label htmlFor="scan-name">Scan name</label>
+                      <input
+                        id="scan-name"
+                        placeholder="e.g. Chest X-Ray"
+                        value={scanName}
+                        onChange={(event) => setScanName(event.target.value)}
+                      />
+                    </div>
+                    <div className="nfu-field">
+                      <label htmlFor="scan-reason">Clinical reason</label>
+                      <input
+                        id="scan-reason"
+                        placeholder="e.g. Persistent cough evaluation"
+                        value={scanReason}
+                        onChange={(event) => setScanReason(event.target.value)}
+                      />
+                    </div>
+                    <div className="nfu-field">
+                      <label htmlFor="scan-time">Scheduled time <span className="np-optional">(optional)</span></label>
+                      <input
+                        id="scan-time"
+                        type="datetime-local"
+                        value={scanTime}
+                        onChange={(event) => setScanTime(event.target.value)}
+                      />
+                    </div>
+                    <div className="nfu-field">
+                      <label htmlFor="scan-explanation">Approved patient explanation</label>
+                      <textarea
+                        id="scan-explanation"
+                        rows={3}
+                        placeholder="Plain-language preparation or purpose notes"
+                        value={scanExplanation}
+                        onChange={(event) => setScanExplanation(event.target.value)}
+                      />
+                    </div>
+                    <button className="btn btn-primary full-width" type="submit" disabled={scanBusy}>
+                      {scanBusy ? "Scheduling…" : "Add scan"}
+                    </button>
+                  </form>
+                </section>
+              )}
+            </aside>
           </div>
-        )}
-      </main>
-    </div>
+        </>
+      )}
+    </ClinicShell>
   );
 }

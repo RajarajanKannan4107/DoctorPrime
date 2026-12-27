@@ -36,7 +36,7 @@ export function AuthProvider({ children }) {
 
     const { data: doctor, error: doctorError } = await supabase
       .from("doctors")
-      .select("id, full_name, clinic_name, waha_session, whatsapp_number")
+      .select("id, full_name, clinic_name, waha_session, whatsapp_number, breakfast_time, lunch_time, dinner_time")
       .eq("id", userId)
       .maybeSingle();
 
@@ -142,12 +142,40 @@ export function AuthProvider({ children }) {
         full_name: fullName,
         clinic_name: clinicName,
       })
-      .select("id, full_name, clinic_name, waha_session, whatsapp_number")
+      .select("id, full_name, clinic_name, waha_session, whatsapp_number, breakfast_time, lunch_time, dinner_time")
       .single();
 
     if (error) throw error;
     setRole("doctor");
     setProfile(doctor);
+  }
+
+  async function updateClinicProfile(updates) {
+    const supabase = requireSupabase();
+    if (!session?.user) throw new Error("You must be signed in.");
+    if (role === "doctor") {
+      const { data, error } = await supabase
+        .from("doctors")
+        .update(updates)
+        .eq("id", session.user.id)
+        .select("id, full_name, clinic_name, waha_session, whatsapp_number, breakfast_time, lunch_time, dinner_time")
+        .single();
+      if (error) throw error;
+      setProfile(data);
+      return data;
+    }
+    if (role === "staff") {
+      const { data, error } = await supabase
+        .from("staff")
+        .update({ full_name: updates.full_name })
+        .eq("id", session.user.id)
+        .select("id, full_name, doctor_id")
+        .single();
+      if (error) throw error;
+      setProfile(data);
+      return data;
+    }
+    throw new Error("Unable to update profile for this role.");
   }
 
   async function signOut() {
@@ -165,6 +193,7 @@ export function AuthProvider({ children }) {
     signInWithEmailPassword,
     signUpWithEmailPassword,
     createDoctorProfile,
+    updateClinicProfile,
     refreshRole,
     signOut,
   }), [session, role, profile, loading, error]);

@@ -1,18 +1,25 @@
-import React, { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import logoUrl from "../../assets/doctorprime-logo.png";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import { AlertTriangle, CheckCircle2, Plus, RefreshCw, Search } from "lucide-react";
+import toast from "react-hot-toast";
+import ClinicShell from "../../components/ClinicShell.jsx";
+import ResolveTaskModal from "../../components/ResolveTaskModal.jsx";
 import { useAuth } from "../../context/AuthContext";
 import {
+  decideReschedule,
   getClinicDoctorId,
   loadClinicData,
   resolveTask,
   setTaskInProgress,
   subscribeClinicUpdates,
-  decideReschedule,
 } from "../../services/clinicService";
 
 function isOpenTask(task) {
   return task.status === "open" || task.status === "in_progress" || task.status === "pending";
+}
+
+function initials(name = "") {
+  return name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase() || "DP";
 }
 
 function displayDate(value) {
@@ -20,21 +27,30 @@ function displayDate(value) {
   return new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric" }).format(new Date(value));
 }
 
+function priorityBadgeClass(priority) {
+  if (priority === "urgent") return "badge-rose";
+  if (priority === "high") return "badge-amber";
+  return "badge-purple";
+}
+
 export default function FollowUpsPage() {
-  const navigate = useNavigate();
   const { profile, role } = useAuth();
   const doctorId = getClinicDoctorId(profile, role);
   const [data, setData] = useState({ tasks: [], reminders: [], reschedules: [], patients: [] });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [filter, setFilter] = useState("open");
+  const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
-  const [resolutionTaskId, setResolutionTaskId] = useState("");
-  const [resolutionNotes, setResolutionNotes] = useState("");
+  const [resolvingTask, setResolvingTask] = useState(null);
+  const [resolvingBusy, setResolvingBusy] = useState(false);
+  const [busyId, setBusyId] = useState("");
 
-  async function refresh() {
-    if (!doctorId) return;
-    setLoading(true);
+  const refresh = useCallback(async ({ silent = false } = {}) => {
+    if (!doctorId) {
+      setLoading(false);
+      return;
+    }
+    if (!silent) setLoading(true);
     setError("");
     try {
       setData(await loadClinicData(doctorId));
@@ -43,16 +59,16 @@ export default function FollowUpsPage() {
     } finally {
       setLoading(false);
     }
-  }
+  }, [doctorId]);
 
   useEffect(() => {
     refresh();
-  }, [doctorId]);
+  }, [refresh]);
 
   useEffect(() => {
     if (!doctorId) return undefined;
-    return subscribeClinicUpdates(doctorId, refresh);
-  }, [doctorId]);
+    return subscribeClinicUpdates(doctorId, () => refresh({ silent: true }));
+  }, [doctorId, refresh]);
 
   const patientById = useMemo(
     () => new Map(data.patients.map((patient) => [patient.id, patient])),
@@ -69,11 +85,14 @@ export default function FollowUpsPage() {
     [data.reschedules]
   );
 
-  const unresolved = useMemo(() => {
+  const allItems = useMemo(() => {
     const items = [
       ...openTasks.map((task) => ({
-        id: task.id,
+        id: `task-${task.id}`,
+        kind: "tasks",
         type: "Task",
+        patientId: task.patient_id,
+        patientObj: patientById.get(task.patient_id),
         patient: patientById.get(task.patient_id)?.full_name || "Unknown patient",
         detail: task.summary,
         priority: task.priority || "normal",
@@ -81,17 +100,23 @@ export default function FollowUpsPage() {
         task,
       })),
       ...failedReminders.map((reminder) => ({
-        id: reminder.id,
+        id: `rem-${reminder.id}`,
+        kind: "failed",
         type: "Failed reminder",
+        patientId: reminder.patient_id,
+        patientObj: patientById.get(reminder.patient_id),
         patient: patientById.get(reminder.patient_id)?.full_name || "Unknown patient",
-        detail: `${reminder.reminder_type} · ${reminder.retry_count} retries`,
+        detail: `${reminder.reminder_type} · ${reminder.retry_count ?? 0} retries`,
         priority: "urgent",
         createdAt: reminder.created_at || reminder.scheduled_at,
         reminder,
       })),
       ...pendingReschedules.map((request) => ({
-        id: request.id,
+        id: `res-${request.id}`,
+        kind: "reschedules",
         type: "Reschedule",
+        patientId: request.patient_id,
+        patientObj: patientById.get(request.patient_id),
         patient: patientById.get(request.patient_id)?.full_name || "Unknown patient",
         detail: request.preferred_slot_text || displayDate(request.new_scheduled_at),
         priority: "urgent",
@@ -100,129 +125,272 @@ export default function FollowUpsPage() {
       })),
     ];
 
-    return items
-      .filter((item) => filter === "all" || (filter === "open" ? item.type !== "Resolved" : item.priority === "urgent"))
-      .filter((item) => `${item.type} ${item.patient} ${item.detail}`.toLowerCase().includes(query.trim().toLowerCase()))
-      .sort((left, right) => {
-        const priorityOrder = (item) => item.priority === "urgent" ? 0 : item.priority === "high" ? 1 : 2;
-        return priorityOrder(left) - priorityOrder(right) || new Date(left.createdAt || 0) - new Date(right.createdAt || 0);
-      });
-  }, [openTasks, failedReminders, pendingReschedules, patientById, filter, query]);
+    return items.sort((left, right) => {
+      const priorityOrder = (item) => (item.priority === "urgent" ? 0 : item.priority === "high" ? 1 : 2);
+      return priorityOrder(left) - priorityOrder(right) || new Date(left.createdAt || 0) - new Date(right.createdAt || 0);
+    });
+  }, [openTasks, failedReminders, pendingReschedules, patientById]);
+
+  const urgentCount = useMemo(
+    () => allItems.filter((item) => item.priority === "urgent").length,
+    [allItems]
+  );
+
+  const visibleItems = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return allItems
+      .filter((item) => {
+        if (filter === "all") return true;
+        if (filter === "urgent") return item.priority === "urgent";
+        return item.kind === filter;
+      })
+      .filter((item) => !q || `${item.type} ${item.patient} ${item.detail}`.toLowerCase().includes(q));
+  }, [allItems, filter, query]);
 
   async function startTask(taskId) {
+    setBusyId(taskId);
     try {
       await setTaskInProgress(taskId);
-      await refresh();
+      toast.success("Task marked in progress");
+      await refresh({ silent: true });
     } catch (err) {
-      setError(err.message || "Unable to update the task.");
+      toast.error(err.message || "Unable to update the task.");
+    } finally {
+      setBusyId("");
     }
   }
 
-  async function resolveTaskAction(taskId) {
-    if (!resolutionNotes.trim()) {
-      setError("Resolution notes are required.");
-      return;
-    }
+  async function handleResolveConfirm(taskId, notes) {
+    setResolvingBusy(true);
     try {
-      await resolveTask(taskId, resolutionNotes.trim());
-      setResolutionTaskId("");
-      setResolutionNotes("");
-      setError("");
-      await refresh();
+      await resolveTask(taskId, notes);
+      toast.success("Task resolved");
+      setResolvingTask(null);
+      await refresh({ silent: true });
     } catch (err) {
-      setError(err.message || "Unable to resolve the task.");
+      toast.error(err.message || "Unable to resolve the task.");
+    } finally {
+      setResolvingBusy(false);
     }
   }
 
   async function decide(requestId, approve) {
+    setBusyId(requestId);
     try {
       await decideReschedule(requestId, approve);
-      await refresh();
+      toast.success(approve ? "Reschedule approved" : "Reschedule rejected");
+      await refresh({ silent: true });
     } catch (err) {
-      setError(err.message || "Unable to decide the reschedule request.");
+      toast.error(err.message || "Unable to decide the reschedule request.");
+    } finally {
+      setBusyId("");
     }
   }
 
   return (
-    <div className="app-shell followups-shell">
-      <aside className="sidebar">
-        <Link className="brand" to="/" aria-label="DoctorPrime home"><img className="brand-logo" src={logoUrl} alt="DoctorPrime" /></Link>
-        <p className="nav-label">WORKSPACE</p>
-        <nav className="main-nav">
-          <button className="nav-link" type="button" onClick={() => navigate("/dashboard")}><span>Overview</span></button>
-          <button className="nav-link is-active" type="button"><span>Follow-ups</span><span className="nav-count">{unresolved.length}</span></button>
-          <button className="nav-link" type="button" onClick={() => navigate("/dashboard", { state: { view: "medication" } })}><span>Medication</span></button>
-          <button className="nav-link" type="button" onClick={() => navigate("/dashboard", { state: { view: "reports" } })}><span>Reports</span></button>
-        </nav>
-        <p className="nav-label nav-label-spaced">PATIENTS</p>
-        <nav className="main-nav"><Link className="nav-link" to="/patients"><span>Patient directory</span></Link></nav>
-        <div className="sidebar-bottom"><button className="profile-button" type="button" onClick={() => navigate("/profile")}><span className="profile-copy"><strong>{profile?.full_name || "Account"}</strong><small>{profile?.clinic_name || "Clinic"}</small></span></button></div>
-      </aside>
-      <main className="main-content">
-        <div className="page-wrap followups-page">
-          <div className="page-heading"><div><p className="eyebrow">THE RECOVERY QUEUE</p><h1>Follow-ups</h1><p className="page-subtitle">Urgent and oldest unresolved items first.</p></div></div>
-          {loading ? <div className="empty-state"><strong>Loading unresolved items…</strong></div> : error ? <div className="empty-state" role="alert"><strong>Unable to load follow-ups</strong><p>{error}</p></div> : (
-            <>
-              <div className="toolbar-card followups-toolbar">
-                <label className="search-box"><input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search patient or reason" /></label>
-                <div className="filter-group">
-                  <button className={`filter-chip${filter === "open" ? " is-selected" : ""}`} type="button" onClick={() => setFilter("open")}>Open <span>{unresolved.length}</span></button>
-                  <button className={`filter-chip${filter === "urgent" ? " is-selected" : ""}`} type="button" onClick={() => setFilter("urgent")}>Urgent</button>
-                  <button className={`filter-chip${filter === "all" ? " is-selected" : ""}`} type="button" onClick={() => setFilter("all")}>All</button>
-                </div>
+    <ClinicShell
+      section="Workspace"
+      title="Follow-ups"
+      activeNav="followups"
+      unresolvedCount={allItems.length}
+    >
+      <div className="page-heading">
+        <div>
+          <p className="eyebrow">THE RECOVERY QUEUE</p>
+          <h1>Follow-ups</h1>
+          <p className="page-subtitle">Urgent and oldest unresolved items are prioritized at the top.</p>
+        </div>
+        <div className="page-heading-actions">
+          <Link className="btn btn-primary btn-sm" to="/new-followup">
+            <Plus size={15} />
+            <span>New follow-up</span>
+          </Link>
+        </div>
+      </div>
+
+      {loading ? (
+        <div className="content-card">
+          <div className="empty-state">
+            <span className="dp-auth-spinner" aria-hidden="true" />
+            <strong>Loading unresolved items…</strong>
+          </div>
+        </div>
+      ) : error ? (
+        <div className="content-card">
+          <div className="empty-state" role="alert">
+            <span className="empty-state-icon"><AlertTriangle size={20} /></span>
+            <strong>Unable to load follow-ups</strong>
+            <p>{error}</p>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => refresh()}>
+              <RefreshCw size={14} /> Try again
+            </button>
+          </div>
+        </div>
+      ) : (
+        <>
+          <div className="followups-summary">
+            <article className="followup-stat">
+              <span className="followup-stat-label">Total unresolved</span>
+              <strong>{allItems.length}</strong>
+              <small>Active queue items</small>
+            </article>
+            <article className="followup-stat">
+              <span className="followup-stat-label">Urgent priority</span>
+              <strong>{urgentCount}</strong>
+              <small>Needs immediate action</small>
+            </article>
+            <article className="followup-stat">
+              <span className="followup-stat-label">Open tasks</span>
+              <strong>{openTasks.length}</strong>
+              <small>Staff calls & follow-ups</small>
+            </article>
+            <article className="followup-stat">
+              <span className="followup-stat-label">Pending reschedules</span>
+              <strong>{pendingReschedules.length}</strong>
+              <small>Awaiting doctor decision</small>
+            </article>
+          </div>
+
+          <div className="toolbar-card">
+            <label className="search-box">
+              <Search size={16} aria-hidden="true" />
+              <input
+                type="search"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Search patient, task, or reason"
+                aria-label="Search follow-ups"
+              />
+            </label>
+            <div className="filter-group">
+              {[
+                ["all", "All", allItems.length],
+                ["urgent", "Urgent", urgentCount],
+                ["tasks", "Tasks", openTasks.length],
+                ["reschedules", "Reschedules", pendingReschedules.length],
+                ["failed", "Failed", failedReminders.length],
+              ].map(([key, label, count]) => (
+                <button
+                  key={key}
+                  type="button"
+                  className={`filter-chip${filter === key ? " is-selected" : ""}`}
+                  onClick={() => setFilter(key)}
+                >
+                  {label} <span>{count}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <section className="content-card table-card">
+            {visibleItems.length === 0 ? (
+              <div className="empty-state">
+                <span className="empty-state-icon"><CheckCircle2 size={20} /></span>
+                <strong>No unresolved items</strong>
+                <p>{query ? "Try adjusting your search or filter." : "The clinic queue is completely clear."}</p>
               </div>
-              <section className="content-card table-card">
-                {unresolved.length === 0 ? <div className="empty-state"><strong>No unresolved items</strong><p>The clinic queue is clear.</p></div> : (
-                  <div className="table-scroll"><table><thead><tr><th>TYPE</th><th>PATIENT</th><th>DETAIL</th><th>PRIORITY</th><th>ACTION</th></tr></thead><tbody>
-                    {unresolved.map((item) => (
+            ) : (
+              <div className="table-scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>PATIENT</th>
+                      <th>TYPE</th>
+                      <th>DETAIL</th>
+                      <th>PRIORITY</th>
+                      <th style={{ textAlign: "right" }}>ACTION</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {visibleItems.map((item) => (
                       <tr key={item.id}>
-                        <td>{item.type}</td>
-                        <td>{item.patient}</td>
-                        <td>{item.detail}</td>
-                        <td>{item.priority}</td>
                         <td>
-                          {item.task && (item.task.status === "open" || item.task.status === "pending") && <button type="button" onClick={() => startTask(item.task.id)}>Start</button>}
-                          {item.task && <button type="button" onClick={() => {
-                            setResolutionTaskId(item.task.id);
-                            setResolutionNotes("");
-                          }}>Resolve</button>}
-                          {item.request && role === "doctor" && <>
-                            <button type="button" onClick={() => decide(item.request.id, true)}>Approve</button>
-                            <button type="button" onClick={() => decide(item.request.id, false)}>Reject</button>
-                          </>}
+                          {item.patientObj ? (
+                            <Link className="table-patient" to={`/patient/${item.patientObj.id}`}>
+                              <span className="patient-avatar">{initials(item.patient)}</span>
+                              <span>
+                                <strong>{item.patient}</strong>
+                                <small>{item.patientObj.phone_number || "No phone"}</small>
+                              </span>
+                            </Link>
+                          ) : (
+                            <span>{item.patient}</span>
+                          )}
+                        </td>
+                        <td>
+                          <span className="badge badge-neutral">{item.type}</span>
+                        </td>
+                        <td>{item.detail}</td>
+                        <td>
+                          <span className={`badge badge-dot ${priorityBadgeClass(item.priority)}`} style={{ textTransform: "capitalize" }}>
+                            {item.priority}
+                          </span>
+                        </td>
+                        <td style={{ textAlign: "right" }}>
+                          <div className="table-actions">
+                            {item.task && (item.task.status === "open" || item.task.status === "pending") && (
+                              <button
+                                type="button"
+                                className="btn btn-secondary btn-xs"
+                                disabled={busyId === item.task.id}
+                                onClick={() => startTask(item.task.id)}
+                              >
+                                Start
+                              </button>
+                            )}
+                            {item.task && (
+                              <button
+                                type="button"
+                                className="btn btn-primary btn-xs"
+                                onClick={() => setResolvingTask(item.task)}
+                              >
+                                Resolve
+                              </button>
+                            )}
+                            {item.request && role === "doctor" && (
+                              <>
+                                <button
+                                  type="button"
+                                  className="btn btn-success btn-xs"
+                                  disabled={busyId === item.request.id}
+                                  onClick={() => decide(item.request.id, true)}
+                                >
+                                  Approve
+                                </button>
+                                <button
+                                  type="button"
+                                  className="btn btn-danger btn-xs"
+                                  disabled={busyId === item.request.id}
+                                  onClick={() => decide(item.request.id, false)}
+                                >
+                                  Reject
+                                </button>
+                              </>
+                            )}
+                            {item.reminder && item.patientObj && (
+                              <Link className="btn btn-secondary btn-xs" to={`/patient/${item.patientObj.id}`}>
+                                View patient
+                              </Link>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     ))}
-                  </tbody></table></div>
-                )}
-              </section>
-              {resolutionTaskId && (
-                <section className="content-card table-card" aria-label="Resolve task">
-                  <form className="nfu-form" onSubmit={(event) => {
-                    event.preventDefault();
-                    resolveTaskAction(resolutionTaskId);
-                  }}>
-                    <div className="nfu-field">
-                      <label htmlFor="resolution-notes">Resolution notes</label>
-                      <textarea
-                        id="resolution-notes"
-                        value={resolutionNotes}
-                        onChange={(event) => setResolutionNotes(event.target.value)}
-                        required
-                        maxLength={500}
-                      />
-                    </div>
-                    <div className="nfu-actions">
-                      <button className="nfu-btn nfu-btn-cancel" type="button" onClick={() => setResolutionTaskId("")}>Cancel</button>
-                      <button className="nfu-btn nfu-btn-submit" type="submit">Resolve task</button>
-                    </div>
-                  </form>
-                </section>
-              )}
-            </>
-          )}
-        </div>
-      </main>
-    </div>
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        </>
+      )}
+
+      <ResolveTaskModal
+        task={resolvingTask}
+        patientName={resolvingTask ? patientById.get(resolvingTask.patient_id)?.full_name : ""}
+        onClose={() => setResolvingTask(null)}
+        onConfirm={handleResolveConfirm}
+        submitting={resolvingBusy}
+      />
+    </ClinicShell>
   );
 }

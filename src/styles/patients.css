@@ -1,61 +1,41 @@
-.patients-page button,
-.patients-page .nav-link {
-  border-radius: 8px;
-}
-
-.patients-page .patient-card {
-  border-radius: 14px;
-}
-
 .patients-page .patient-phone {
-  color: #a89ccc;
+  color: var(--muted);
   display: block;
-  font-size: 9px;
-  margin-top: 6px;
-}
-
-.patients-metrics .metric-card {
-  min-height: 116px;
-}
-
-.icon-purple {
-  background: var(--purple-light);
-  color: var(--purple);
-}
-
-.dot-purple {
-  background: var(--purple);
+  font-size: 13px;
+  margin-top: 2px;
 }
 
 .patients-result-count {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 13px;
+  font-weight: 600;
   white-space: nowrap;
 }
 
-.patients-disclaimer {
+.patients-card-footer {
+  align-items: center;
+  border-top: 1px solid var(--line-soft);
   color: var(--muted);
-  font-size: 10px;
-  margin: 18px 0 0;
+  display: flex;
+  font-size: 12px;
+  justify-content: space-between;
+  margin-top: 14px;
+  padding-top: 12px;
+}
+
+.patients-card-link {
+  align-items: center;
+  color: var(--purple);
+  display: inline-flex;
+  font-weight: 600;
+  gap: 4px;
 }
 
 @media (max-width: 680px) {
   .patients-page .toolbar-card {
     align-items: stretch;
   }
-
   .patients-page .patients-result-count {
     align-self: flex-end;
   }
-}
-.nfu-section-header {
-  align-items: center;
-  display: flex;
-  justify-content: space-between;
-  margin-bottom: 14px;
-}
-
-.nfu-section-header h3 {
-  margin: 0;
-  font-size: 16px;
 }

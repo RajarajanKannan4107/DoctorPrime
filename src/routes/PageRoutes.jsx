@@ -49,7 +49,7 @@ export function FollowUpsRoute() {
   return <StyledPage styles={dashboardStyles}><FollowUpsPage /></StyledPage>;
 }
 export function WhatsAppRoute() {
-  return <StyledPage styles={whatsappStyles}><WhatsAppPage /></StyledPage>;
+  return <StyledPage styles={`${dashboardStyles}\n${whatsappStyles}`}><WhatsAppPage /></StyledPage>;
 }
 export function PatientsRoute() {
   return <StyledPage styles={`${dashboardStyles}\n${patientsStyles}`}><PatientListPage /></StyledPage>;

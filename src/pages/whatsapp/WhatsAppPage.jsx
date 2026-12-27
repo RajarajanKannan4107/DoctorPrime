@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { CheckCircle2, MessageSquare, QrCode, RefreshCw, Unplug } from "lucide-react";
+import toast from "react-hot-toast";
+import ClinicShell from "../../components/ClinicShell.jsx";
 import { useAuth } from "../../context/AuthContext";
-import logoUrl from "../../assets/doctorprime-logo.png";
 
 const API_URL = (import.meta.env.VITE_API_URL || "http://localhost:3001").replace(/\/+$/, "");
 const WHATSAPP_DEMO = import.meta.env.VITE_WHATSAPP_DEMO === "true";
@@ -59,6 +60,7 @@ export default function WhatsAppPage() {
       }
     } catch (err) {
       setError(err.message || "Unable to get WhatsApp status.");
+      setStatusLoaded(true);
     } finally {
       refreshInFlightRef.current = false;
     }
@@ -97,6 +99,7 @@ export default function WhatsAppPage() {
       setStatusLoaded(true);
       if (body.status === "connected") {
         setQr("");
+        toast.success("WhatsApp connected");
       } else if (body.status === "waiting") {
         setError("WhatsApp is not connected yet. Scan the QR code, then press Verify again.");
       } else if (body.status === "failed") {
@@ -119,6 +122,7 @@ export default function WhatsAppPage() {
       setStatus("not_connected");
       setStatusLoaded(true);
       setQr("");
+      toast.success("WhatsApp disconnected");
     } catch (err) {
       setError(err.message || "Unable to disconnect WhatsApp.");
     } finally {
@@ -141,55 +145,50 @@ export default function WhatsAppPage() {
     }
   }
 
-  if (WHATSAPP_DEMO) {
-    return (
-      <div className="whatsapp-page">
-        <header className="whatsapp-header">
-          <Link className="whatsapp-brand" to="/">
-            <img src={logoUrl} alt="DoctorPrime" />
-          </Link>
-          <Link className="whatsapp-dashboard-link" to="/dashboard">Dashboard</Link>
-        </header>
-        <main className="whatsapp-content">
-          <section className="whatsapp-card">
-            <div className="whatsapp-card-heading">
-              <div>
-                <p className="whatsapp-eyebrow">WHATSAPP CONNECTION</p>
-                <h1>Clinic WhatsApp</h1>
-              </div>
-              <span className="status-pill status-connected">Connected</span>
-            </div>
-            <div className="empty-state">
-              <strong>WhatsApp is connected</strong>
-              <p>{maskPhoneNumber(WHATSAPP_DEMO_NUMBER)}</p>
-            </div>
-          </section>
-        </main>
-      </div>
-    );
-  }
+  const effectiveStatus = WHATSAPP_DEMO ? "connected" : status;
 
   return (
-    <div className="whatsapp-page">
-      <header className="whatsapp-header">
-        <Link className="whatsapp-brand" to="/">
-          <img src={logoUrl} alt="DoctorPrime" />
-        </Link>
-        <Link className="whatsapp-dashboard-link" to="/dashboard">Dashboard</Link>
-      </header>
-      <main className="whatsapp-content">
+    <ClinicShell section="Connections" title="WhatsApp" activeNav="whatsapp">
+      <div className="page-heading">
+        <div>
+          <p className="eyebrow">WHATSAPP CONNECTION</p>
+          <h1>Clinic WhatsApp</h1>
+          <p className="page-subtitle">Link your clinic WhatsApp number to send appointment and medication reminders.</p>
+        </div>
+        {!WHATSAPP_DEMO && (
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={() => refreshStatus()}
+            disabled={loading || verifying}
+          >
+            <RefreshCw size={14} />
+            <span>Check status</span>
+          </button>
+        )}
+      </div>
+
+      <div className="wa-grid">
         <section className="whatsapp-card">
           <div className="whatsapp-card-heading">
             <div>
-              <p className="whatsapp-eyebrow">WHATSAPP CONNECTION</p>
-              <h1>Clinic WhatsApp</h1>
+              <h2>Session status</h2>
+              <p>Managed via your clinic WAHA bridge.</p>
             </div>
-            <span className={`status-pill status-${status}`}>{status.replaceAll("_", " ")}</span>
+            <span className={`wa-status-pill wa-status-${effectiveStatus}`}>
+              {effectiveStatus.replaceAll("_", " ")}
+            </span>
           </div>
 
           {error && <p className="form-message is-error" role="alert">{error}</p>}
 
-          {!statusLoaded ? (
+          {WHATSAPP_DEMO ? (
+            <div className="wa-state-box">
+              <span className="wa-state-icon is-connected"><CheckCircle2 size={24} /></span>
+              <strong>WhatsApp is connected</strong>
+              <p>Demo session active ({maskPhoneNumber(WHATSAPP_DEMO_NUMBER)})</p>
+            </div>
+          ) : !statusLoaded ? (
             <div className="whatsapp-status-loading" role="status">
               <span className="whatsapp-status-spinner" aria-hidden="true" />
               <div>
@@ -198,50 +197,113 @@ export default function WhatsAppPage() {
               </div>
             </div>
           ) : status === "connected" ? (
-            <div className="empty-state">
+            <div className="wa-state-box">
+              <span className="wa-state-icon is-connected"><CheckCircle2 size={24} /></span>
               <strong>WhatsApp is connected</strong>
-              <button className="whatsapp-button whatsapp-button-secondary" type="button" onClick={disconnect} disabled={loading}>
-                Disconnect
-              </button>
+              <p>Your clinic session is online and ready to send automated patient reminders.</p>
+              <div className="wa-action-row">
+                <button
+                  className="btn btn-danger btn-sm"
+                  type="button"
+                  onClick={disconnect}
+                  disabled={loading}
+                >
+                  <Unplug size={15} />
+                  <span>{loading ? "Disconnecting…" : "Disconnect session"}</span>
+                </button>
+              </div>
             </div>
           ) : (
-            <div className="empty-state">
+            <div className="wa-state-box">
               {qr ? (
                 <>
+                  <span className="wa-state-icon"><QrCode size={22} /></span>
                   <strong>Scan the QR code</strong>
+                  <p>Scan with WhatsApp on your clinic phone, then press Verify connection.</p>
                   {qr.startsWith("data:image") || qr.startsWith("http") ? (
-                    <img src={qr} alt="WhatsApp QR code" style={{ maxWidth: 300 }} />
+                    <div className="wa-qr-frame">
+                      <img src={qr} alt="WhatsApp QR code" />
+                    </div>
                   ) : (
                     <p>{qr}</p>
                   )}
+                  <div className="wa-action-row">
+                    <button
+                      className="btn btn-primary"
+                      type="button"
+                      onClick={verifyConnection}
+                      disabled={verifying}
+                    >
+                      <CheckCircle2 size={16} />
+                      <span>{verifying ? "Verifying…" : "Verify connection"}</span>
+                    </button>
+                    <button
+                      className="btn btn-secondary"
+                      type="button"
+                      onClick={getFreshQr}
+                      disabled={loading}
+                    >
+                      <RefreshCw size={15} />
+                      <span>{loading ? "Refreshing QR…" : "Get fresh QR"}</span>
+                    </button>
+                  </div>
                 </>
               ) : (
                 <>
-                  <strong>{status === "failed" ? "WhatsApp session needs reconnecting" : "WhatsApp is not connected"}</strong>
-                  <p>{status === "failed"
-                    ? "The previous session failed. Reconnect it to create a new QR code."
-                    : "Connect the clinic WhatsApp session to continue."}</p>
-                </>
-              )}
-              {!qr && (
-                <button className="whatsapp-button whatsapp-button-primary" type="button" onClick={connect} disabled={loading || role !== "doctor"}>
-                  {loading ? "Loading QR…" : "Connect WhatsApp"}
-                </button>
-              )}
-              {qr && (
-                <>
-                  <button className="whatsapp-button whatsapp-button-primary" type="button" onClick={verifyConnection} disabled={verifying}>
-                    {verifying ? "Verifying…" : "Verify connection"}
-                  </button>
-                  <button className="whatsapp-button whatsapp-button-secondary" type="button" onClick={getFreshQr} disabled={loading}>
-                    {loading ? "Getting fresh QR…" : "QR expired — get fresh QR"}
-                  </button>
+                  <span className="wa-state-icon"><MessageSquare size={22} /></span>
+                  <strong>
+                    {status === "failed" ? "WhatsApp session needs reconnecting" : "WhatsApp is not connected"}
+                  </strong>
+                  <p>
+                    {status === "failed"
+                      ? "The previous session failed. Reconnect to generate a fresh QR code."
+                      : "Connect the clinic WhatsApp session to enable automated reminders."}
+                  </p>
+                  <div className="wa-action-row">
+                    <button
+                      className="btn btn-primary"
+                      type="button"
+                      onClick={connect}
+                      disabled={loading || role !== "doctor"}
+                    >
+                      <QrCode size={16} />
+                      <span>{loading ? "Loading QR…" : "Connect WhatsApp"}</span>
+                    </button>
+                  </div>
                 </>
               )}
             </div>
           )}
         </section>
-      </main>
-    </div>
+
+        <aside className="whatsapp-card">
+          <h2>How linking works</h2>
+          <p className="card-description">Three quick steps on your clinic phone.</p>
+          <ol className="wa-steps">
+            <li>
+              <span className="wa-step-num">1</span>
+              <div>
+                <strong>Open Linked Devices</strong>
+                <p>On your clinic phone, open WhatsApp → Settings (or ⋮ menu) → Linked Devices.</p>
+              </div>
+            </li>
+            <li>
+              <span className="wa-step-num">2</span>
+              <div>
+                <strong>Scan the QR code</strong>
+                <p>Click Connect WhatsApp to display the QR code and scan it with your phone camera.</p>
+              </div>
+            </li>
+            <li>
+              <span className="wa-step-num">3</span>
+              <div>
+                <strong>Verify session</strong>
+                <p>Press Verify connection so DoctorPrime confirms your clinic session is active.</p>
+              </div>
+            </li>
+          </ol>
+        </aside>
+      </div>
+    </ClinicShell>
   );
 }

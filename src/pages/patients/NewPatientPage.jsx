@@ -1,5 +1,8 @@
 import React, { useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { ArrowLeft, Plus, Trash2 } from "lucide-react";
+import toast from "react-hot-toast";
+import ClinicShell from "../../components/ClinicShell.jsx";
 import { useAuth } from "../../context/AuthContext";
 import {
   createInitialFollowUp,
@@ -37,7 +40,7 @@ export default function NewPatientPage() {
 
   function updateMedication(id, field, value) {
     setMedications((current) =>
-      current.map((medicine) => medicine.id === id ? { ...medicine, [field]: value } : medicine)
+      current.map((medicine) => (medicine.id === id ? { ...medicine, [field]: value } : medicine))
     );
   }
 
@@ -58,9 +61,9 @@ export default function NewPatientPage() {
   }
 
   function removeMedication(id) {
-    setMedications((current) => current.length === 1
-      ? current
-      : current.filter((medicine) => medicine.id !== id));
+    setMedications((current) =>
+      current.length === 1 ? current : current.filter((medicine) => medicine.id !== id)
+    );
   }
 
   async function handleSubmit(event) {
@@ -74,7 +77,6 @@ export default function NewPatientPage() {
     const nextErrors = {};
     if (!name) nextErrors.name = "Enter the patient's full name.";
     if (!validPhone(phone)) nextErrors.phone = "Enter a 10-digit Indian mobile number or 91 followed by 10 digits.";
-    if (!consent) nextErrors.consent = "WhatsApp reminder consent is required.";
     if (createFollowUp && !followUpDate) nextErrors.followUpDate = "Select a follow-up date.";
     if (createFollowUp && !followUpReason) nextErrors.followUpReason = "Enter a reason for the follow-up.";
     if (role === "doctor" && createMedication) {
@@ -101,23 +103,25 @@ export default function NewPatientPage() {
         doctorId,
         fullName: name,
         phoneNumber: phone,
-        consentStatus: "pending",
+        consentStatus: consent ? "granted" : "pending",
       });
 
       if (role === "doctor" && createMedication) {
-        await Promise.all(medications.map((medicine) =>
-          createMedicationSchedule({
-            doctorId,
-            patientId: patient.id,
-            medicineName: medicine.name.trim(),
-            dose: medicine.dose.trim(),
-            startDate: medicine.startDate,
-            endDate: medicine.endDate || null,
-            breakfast: medicine.breakfast,
-            lunch: medicine.lunch,
-            dinner: medicine.dinner,
-          })
-        ));
+        await Promise.all(
+          medications.map((medicine) =>
+            createMedicationSchedule({
+              doctorId,
+              patientId: patient.id,
+              medicineName: medicine.name.trim(),
+              dose: medicine.dose.trim(),
+              startDate: medicine.startDate,
+              endDate: medicine.endDate || null,
+              breakfast: medicine.breakfast,
+              lunch: medicine.lunch,
+              dinner: medicine.dinner,
+            })
+          )
+        );
       }
 
       let followUp = null;
@@ -129,6 +133,7 @@ export default function NewPatientPage() {
           reason: followUpReason,
         });
       }
+      toast.success("Patient saved");
       setCreated({ patient, followUp });
     } catch (err) {
       setFormError(err.message || "Unable to save the patient.");
@@ -137,191 +142,231 @@ export default function NewPatientPage() {
     }
   }
 
-  if (created) {
-    return (
-      <div className="nfu-shell">
-        <main className="nfu-main">
+  return (
+    <ClinicShell
+      section="Patients"
+      title="New patient"
+      activeNav="patients-new"
+      actions={
+        <button className="btn btn-secondary btn-sm" type="button" onClick={() => navigate(returnTo)}>
+          <ArrowLeft size={15} />
+          <span>Back</span>
+        </button>
+      }
+    >
+      <div className="nfu-main">
+        {created ? (
           <div className="nfu-success">
             <div className="nfu-success-icon">✓</div>
             <h2>Patient saved</h2>
             <p>
-              <strong>{created.patient.full_name}</strong> was saved to your clinic.
-              {created.followUp ? " An initial follow-up was added." : ""}
+              <strong>{created.patient.full_name}</strong> was added to your clinic directory.
+              {created.followUp ? " An initial follow-up was scheduled." : ""}
             </p>
-            <button className="nfu-btn nfu-btn-submit" type="button" onClick={() => navigate("/patients")}>
-              View patient directory
-            </button>
+            <div className="wa-action-row">
+              <Link className="btn btn-secondary" to="/patients">
+                Patient directory
+              </Link>
+              <Link className="btn btn-primary" to={`/patient/${created.patient.id}`}>
+                Open patient record
+              </Link>
+            </div>
           </div>
-        </main>
-      </div>
-    );
-  }
-
-  return (
-    <div className="nfu-shell">
-      <header className="nfu-header">
-        <button className="nfu-back" type="button" onClick={() => navigate(returnTo)} aria-label="Back">
-          ← Back
-        </button>
-        <div className="nfu-header-title">
-          <span className="nfu-eyebrow">PATIENT RECORDS</span>
-          <h1>New patient</h1>
-        </div>
-      </header>
-
-      <main className="nfu-main">
-        <form className="nfu-form" onSubmit={handleSubmit} noValidate>
-          <section className="nfu-section">
-            <h2 className="nfu-section-title">Patient details</h2>
-            <div className="nfu-field">
-              <label htmlFor="np-name">Full name</label>
-              <input id="np-name" name="name" type="text" maxLength={80} required />
-              {errors.name && <span className="np-error">{errors.name}</span>}
+        ) : (
+          <>
+            <div className="page-heading">
+              <div>
+                <p className="eyebrow">PATIENT RECORDS</p>
+                <h1>Register new patient</h1>
+                <p className="page-subtitle">Add contact details, reminder consent, and optional initial care plans.</p>
+              </div>
             </div>
-            <div className="nfu-field">
-              <label htmlFor="np-phone">Phone / WhatsApp number</label>
-              <input id="np-phone" name="phone" type="tel" inputMode="tel" placeholder="9876543210" required />
-              {errors.phone && <span className="np-error">{errors.phone}</span>}
-            </div>
-            <label className="np-check-row" htmlFor="np-consent">
-              <input id="np-consent" name="consent" type="checkbox" />
-              <span>
-                <strong>WhatsApp reminder consent</strong>
-                <small>Confirm the patient has opted in to reminders.</small>
-              </span>
-            </label>
-            {errors.consent && <span className="np-error">{errors.consent}</span>}
-          </section>
 
-          <section className="nfu-section">
-            <label className="np-check-row" htmlFor="np-create-followup">
-              <input
-                id="np-create-followup"
-                type="checkbox"
-                checked={createFollowUp}
-                onChange={(event) => setCreateFollowUp(event.target.checked)}
-              />
-              <span><strong>Create an initial follow-up</strong></span>
-            </label>
-            {createFollowUp && (
-              <>
-                <div className="nfu-field">
-                  <label htmlFor="np-followup-date">Follow-up date</label>
-                  <input id="np-followup-date" name="followUpDate" type="date" />
-                  {errors.followUpDate && <span className="np-error">{errors.followUpDate}</span>}
+            <form className="nfu-form" onSubmit={handleSubmit} noValidate>
+              <section className="nfu-section">
+                <h2 className="nfu-section-title">Patient details</h2>
+                <div className="nfu-row">
+                  <div className="nfu-field">
+                    <label htmlFor="np-name">Full name <span className="np-req">*</span></label>
+                    <input id="np-name" name="name" type="text" maxLength={80} placeholder="e.g. Aarav Mehta" required />
+                    {errors.name && <span className="np-error">{errors.name}</span>}
+                  </div>
+                  <div className="nfu-field">
+                    <label htmlFor="np-phone">Phone / WhatsApp number <span className="np-req">*</span></label>
+                    <input id="np-phone" name="phone" type="tel" inputMode="tel" placeholder="9876543210" required />
+                    {errors.phone && <span className="np-error">{errors.phone}</span>}
+                  </div>
                 </div>
-                <div className="nfu-field">
-                  <label htmlFor="np-followup-reason">Reason</label>
-                  <input id="np-followup-reason" name="followUpReason" type="text" maxLength={100} />
-                  {errors.followUpReason && <span className="np-error">{errors.followUpReason}</span>}
-                </div>
-              </>
-            )}
-          </section>
+                <label className="np-check-row" htmlFor="np-consent">
+                  <input id="np-consent" name="consent" type="checkbox" defaultChecked={false} />
+                  <span>
+                    <strong>WhatsApp reminder consent</strong>
+                    <small>Check only if the patient has granted consent now (saved as granted); otherwise saved as pending.</small>
+                  </span>
+                </label>
+              </section>
 
-          {role === "doctor" && (
-            <section className="nfu-section">
-              <label className="np-check-row" htmlFor="np-create-medication">
-                <input
-                  id="np-create-medication"
-                  type="checkbox"
-                  checked={createMedication}
-                  onChange={(event) => setCreateMedication(event.target.checked)}
-                />
-                <span><strong>Add medication schedule</strong></span>
-              </label>
-              {createMedication && (
-                <>
-                  {medications.map((medicine, index) => (
-                    <div className="nfu-section" key={medicine.id}>
-                      <div className="nfu-section-header">
-                        <h3>Medicine {index + 1}</h3>
-                        {medications.length > 1 && (
-                          <button type="button" className="nfu-btn nfu-btn-cancel" onClick={() => removeMedication(medicine.id)}>
-                            Remove
-                          </button>
-                        )}
-                      </div>
-                      <div className="nfu-field">
-                        <label htmlFor={`np-medicine-name-${medicine.id}`}>Tablet / medicine name</label>
-                        <input
-                          id={`np-medicine-name-${medicine.id}`}
-                          type="text"
-                          maxLength={120}
-                          value={medicine.name}
-                          onChange={(event) => updateMedication(medicine.id, "name", event.target.value)}
-                        />
-                        {errors[`medicineName${index}`] && <span className="np-error">{errors[`medicineName${index}`]}</span>}
-                      </div>
-                      <div className="nfu-field">
-                        <label htmlFor={`np-medicine-dose-${medicine.id}`}>Dose</label>
-                        <input
-                          id={`np-medicine-dose-${medicine.id}`}
-                          type="text"
-                          maxLength={120}
-                          placeholder="e.g. 500mg"
-                          value={medicine.dose}
-                          onChange={(event) => updateMedication(medicine.id, "dose", event.target.value)}
-                        />
-                        {errors[`medicineDose${index}`] && <span className="np-error">{errors[`medicineDose${index}`]}</span>}
-                      </div>
-                      <div className="nfu-row">
-                        <div className="nfu-field">
-                          <label htmlFor={`np-medicine-start-${medicine.id}`}>Start date</label>
-                          <input
-                            id={`np-medicine-start-${medicine.id}`}
-                            type="date"
-                            value={medicine.startDate}
-                            onChange={(event) => updateMedication(medicine.id, "startDate", event.target.value)}
-                          />
-                          {errors[`medicineStart${index}`] && <span className="np-error">{errors[`medicineStart${index}`]}</span>}
-                        </div>
-                        <div className="nfu-field">
-                          <label htmlFor={`np-medicine-end-${medicine.id}`}>End date <span className="np-optional">(optional)</span></label>
-                          <input
-                            id={`np-medicine-end-${medicine.id}`}
-                            type="date"
-                            value={medicine.endDate}
-                            onChange={(event) => updateMedication(medicine.id, "endDate", event.target.value)}
-                          />
-                        </div>
-                      </div>
-                      <div className="nfu-field">
-                        <label>Meal times</label>
-                        <div className="pf-prefs">
-                          {[
-                            ["breakfast", "Breakfast"],
-                            ["lunch", "Lunch"],
-                            ["dinner", "Dinner"],
-                          ].map(([field, label]) => (
-                            <label className="np-check-row" key={field}>
+              <section className="nfu-section">
+                <label className="np-check-row" htmlFor="np-create-followup">
+                  <input
+                    id="np-create-followup"
+                    type="checkbox"
+                    checked={createFollowUp}
+                    onChange={(event) => setCreateFollowUp(event.target.checked)}
+                  />
+                  <span>
+                    <strong>Create an initial follow-up</strong>
+                    <small>Schedule a return visit or check-in right away.</small>
+                  </span>
+                </label>
+                {createFollowUp && (
+                  <div className="nfu-row" style={{ marginTop: 16 }}>
+                    <div className="nfu-field">
+                      <label htmlFor="np-followup-date">Follow-up date</label>
+                      <input id="np-followup-date" name="followUpDate" type="date" />
+                      {errors.followUpDate && <span className="np-error">{errors.followUpDate}</span>}
+                    </div>
+                    <div className="nfu-field">
+                      <label htmlFor="np-followup-reason">Reason</label>
+                      <input id="np-followup-reason" name="followUpReason" type="text" maxLength={100} placeholder="e.g. Post-op wound check" />
+                      {errors.followUpReason && <span className="np-error">{errors.followUpReason}</span>}
+                    </div>
+                  </div>
+                )}
+              </section>
+
+              {role === "doctor" && (
+                <section className="nfu-section">
+                  <label className="np-check-row" htmlFor="np-create-medication">
+                    <input
+                      id="np-create-medication"
+                      type="checkbox"
+                      checked={createMedication}
+                      onChange={(event) => setCreateMedication(event.target.checked)}
+                    />
+                    <span>
+                      <strong>Add medication schedule</strong>
+                      <small>Set daily meal-time reminders for prescribed medicines.</small>
+                    </span>
+                  </label>
+                  {createMedication && (
+                    <div style={{ display: "grid", gap: 14, marginTop: 16 }}>
+                      {medications.map((medicine, index) => (
+                        <div
+                          key={medicine.id}
+                          style={{
+                            border: "1px solid var(--line)",
+                            borderRadius: 12,
+                            padding: 18,
+                            background: "var(--purple-pale)",
+                          }}
+                        >
+                          <div className="nfu-section-header">
+                            <h3>Medicine {index + 1}</h3>
+                            {medications.length > 1 && (
+                              <button
+                                type="button"
+                                className="btn btn-danger btn-xs"
+                                onClick={() => removeMedication(medicine.id)}
+                              >
+                                <Trash2 size={13} />
+                                <span>Remove</span>
+                              </button>
+                            )}
+                          </div>
+                          <div className="nfu-row">
+                            <div className="nfu-field">
+                              <label htmlFor={`np-medicine-name-${medicine.id}`}>Tablet / medicine name</label>
                               <input
-                                type="checkbox"
-                                checked={medicine[field]}
-                                onChange={(event) => updateMedication(medicine.id, field, event.target.checked)}
+                                id={`np-medicine-name-${medicine.id}`}
+                                type="text"
+                                maxLength={120}
+                                placeholder="e.g. Amoxicillin"
+                                value={medicine.name}
+                                onChange={(event) => updateMedication(medicine.id, "name", event.target.value)}
                               />
-                              <span><strong>{label}</strong></span>
-                            </label>
-                          ))}
+                              {errors[`medicineName${index}`] && <span className="np-error">{errors[`medicineName${index}`]}</span>}
+                            </div>
+                            <div className="nfu-field">
+                              <label htmlFor={`np-medicine-dose-${medicine.id}`}>Dose</label>
+                              <input
+                                id={`np-medicine-dose-${medicine.id}`}
+                                type="text"
+                                maxLength={120}
+                                placeholder="e.g. 500mg"
+                                value={medicine.dose}
+                                onChange={(event) => updateMedication(medicine.id, "dose", event.target.value)}
+                              />
+                              {errors[`medicineDose${index}`] && <span className="np-error">{errors[`medicineDose${index}`]}</span>}
+                            </div>
+                          </div>
+                          <div className="nfu-row">
+                            <div className="nfu-field">
+                              <label htmlFor={`np-medicine-start-${medicine.id}`}>Start date</label>
+                              <input
+                                id={`np-medicine-start-${medicine.id}`}
+                                type="date"
+                                value={medicine.startDate}
+                                onChange={(event) => updateMedication(medicine.id, "startDate", event.target.value)}
+                              />
+                              {errors[`medicineStart${index}`] && <span className="np-error">{errors[`medicineStart${index}`]}</span>}
+                            </div>
+                            <div className="nfu-field">
+                              <label htmlFor={`np-medicine-end-${medicine.id}`}>End date <span className="np-optional">(optional)</span></label>
+                              <input
+                                id={`np-medicine-end-${medicine.id}`}
+                                type="date"
+                                value={medicine.endDate}
+                                onChange={(event) => updateMedication(medicine.id, "endDate", event.target.value)}
+                              />
+                            </div>
+                          </div>
+                          <div className="nfu-field">
+                            <label>Meal times</label>
+                            <div className="meal-toggle-row">
+                              {[
+                                ["breakfast", "Breakfast"],
+                                ["lunch", "Lunch"],
+                                ["dinner", "Dinner"],
+                              ].map(([field, label]) => (
+                                <button
+                                  key={field}
+                                  type="button"
+                                  className={`meal-pill-btn${medicine[field] ? " is-active" : ""}`}
+                                  onClick={() => updateMedication(medicine.id, field, !medicine[field])}
+                                >
+                                  {label}
+                                </button>
+                              ))}
+                            </div>
+                            {errors[`mealSlots${index}`] && <span className="np-error">{errors[`mealSlots${index}`]}</span>}
+                          </div>
                         </div>
-                        {errors[`mealSlots${index}`] && <span className="np-error">{errors[`mealSlots${index}`]}</span>}
+                      ))}
+                      <div>
+                        <button type="button" className="btn btn-secondary btn-sm" onClick={addMedication}>
+                          <Plus size={15} />
+                          <span>Add another medicine</span>
+                        </button>
                       </div>
                     </div>
-                  ))}
-                  <button type="button" className="nfu-btn nfu-btn-cancel" onClick={addMedication}>
-                    + Add another medicine
-                  </button>
-                </>
+                  )}
+                </section>
               )}
-            </section>
-          )}
 
-          {formError && <p className="form-message is-error" role="alert">{formError}</p>}
-          <button className="nfu-btn nfu-btn-submit" type="submit" disabled={submitting}>
-            {submitting ? "Saving…" : "Save patient"}
-          </button>
-        </form>
-      </main>
-    </div>
+              {formError && <p className="form-message is-error" role="alert">{formError}</p>}
+              <div className="nfu-actions">
+                <button className="nfu-btn nfu-btn-cancel" type="button" onClick={() => navigate(returnTo)}>
+                  Cancel
+                </button>
+                <button className="nfu-btn nfu-btn-submit" type="submit" disabled={submitting}>
+                  {submitting ? "Saving…" : "Save patient"}
+                </button>
+              </div>
+            </form>
+          </>
+        )}
+      </div>
+    </ClinicShell>
   );
 }
