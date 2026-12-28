@@ -124,8 +124,3 @@ npm run dev
 | Ganesh | Frontend |
 | Likith | Frontend |
 
-## Live links
-
-- App: _add URL_
-- Demo: _add URL_
-- Bot: _add link_
