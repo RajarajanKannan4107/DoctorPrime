@@ -2,7 +2,6 @@ import React from "react";
 import homeStyles from "../styles/home.css?inline";
 import loginStyles from "../styles/login.css?inline";
 import dashboardStyles from "../styles/dashboard.css?inline";
-import whatsappStyles from "../styles/whatsapp.css?inline";
 import patientsStyles from "../styles/patients.css?inline";
 import patientImportStyles from "../styles/patient-import.css?inline";
 import forClinicsStyles from "../styles/for-clinics.css?inline";
@@ -17,7 +16,6 @@ import PatientListPage from "../pages/patients/PatientListPage.jsx";
 import PatientImportPage from "../pages/patients/PatientImportPage.jsx";
 import NewPatientPage from "../pages/patients/NewPatientPage.jsx";
 import ProfilePage from "../pages/profile/ProfilePage.jsx";
-import WhatsAppPage from "../pages/whatsapp/WhatsAppPage.jsx";
 import ForClinicsPage from "../pages/clinics/ForClinicsPage.jsx";
 import ClinicDemoPage from "../pages/clinics/ClinicDemoPage.jsx";
 
@@ -34,10 +32,10 @@ export function HomeRoute() {
   return <StyledPage styles={homeStyles}><HomePage /></StyledPage>;
 }
 export function ForClinicsRoute() {
-  return <StyledPage styles={`${homeStyles}\n${forClinicsStyles}`}><ForClinicsPage /></StyledPage>;
+  return <StyledPage styles={`${dashboardStyles}\n${homeStyles}\n${forClinicsStyles}`}><ForClinicsPage /></StyledPage>;
 }
 export function ClinicDemoRoute() {
-  return <StyledPage styles={`${homeStyles}\n${clinicDemoStyles}`}><ClinicDemoPage /></StyledPage>;
+  return <StyledPage styles={`${dashboardStyles}\n${homeStyles}\n${clinicDemoStyles}`}><ClinicDemoPage /></StyledPage>;
 }
 export function LoginRoute() {
   return <StyledPage styles={loginStyles}><LoginPage /></StyledPage>;
@@ -47,9 +45,6 @@ export function DashboardRoute() {
 }
 export function FollowUpsRoute() {
   return <StyledPage styles={dashboardStyles}><FollowUpsPage /></StyledPage>;
-}
-export function WhatsAppRoute() {
-  return <StyledPage styles={`${dashboardStyles}\n${whatsappStyles}`}><WhatsAppPage /></StyledPage>;
 }
 export function PatientsRoute() {
   return <StyledPage styles={`${dashboardStyles}\n${patientsStyles}`}><PatientListPage /></StyledPage>;

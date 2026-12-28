@@ -1,16 +1,15 @@
 import React, { useEffect } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Toaster } from "react-hot-toast";
-import { ClinicDemoRoute, DashboardRoute, FollowUpsRoute, ForClinicsRoute, HomeRoute, LoginRoute, NewFollowUpRoute, NewPatientRoute, PatientImportRoute, PatientsRoute, ProfileRoute, TaskDetailRoute, WhatsAppRoute } from "./routes/PageRoutes.jsx";
+import { ClinicDemoRoute, DashboardRoute, FollowUpsRoute, ForClinicsRoute, HomeRoute, LoginRoute, NewFollowUpRoute, NewPatientRoute, PatientImportRoute, PatientsRoute, ProfileRoute, TaskDetailRoute } from "./routes/PageRoutes.jsx";
 import ErrorBoundary from "./components/ErrorBoundary.jsx";
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
 
 const pageTitles = {
   "/": "DoctorPrime — Follow-ups, followed through",
   "/login": "Sign in — DoctorPrime",
-  "/whatsapp": "WhatsApp demo — DoctorPrime",
-  "/for-clinics": "For clinics — DoctorPrime",
-  "/clinic-demo": "Clinic demo — DoctorPrime",
+  "/for-clinics": "How DoctorPrime works — DoctorPrime",
+  "/clinic-demo": "Telegram Clinic Demo — DoctorPrime",
   "/dashboard": "DoctorPrime — Clinic dashboard",
   "/followups": "Follow-ups — DoctorPrime",
   "/patients/import": "Import patients — DoctorPrime",
@@ -33,7 +32,6 @@ export default function App() {
         <Routes>
           <Route path="/" element={<HomeRoute />} />
           <Route path="/login" element={<LoginRoute />} />
-          <Route path="/whatsapp" element={<ProtectedRoute><WhatsAppRoute /></ProtectedRoute>} />
           <Route path="/for-clinics" element={<ForClinicsRoute />} />
           <Route path="/clinic-demo" element={<ClinicDemoRoute />} />
           <Route path="/dashboard" element={<ProtectedRoute><DashboardRoute /></ProtectedRoute>} />

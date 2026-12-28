@@ -48,6 +48,7 @@ export type Database = {
           patient_id: string | null
           payload: NonNullable<Json>
           source: string
+          telegram_update_id: string | null
           waha_event_id: string | null
         }
         ComputedFields: never
@@ -59,6 +60,7 @@ export type Database = {
           patient_id?: string | null
           payload?: NonNullable<Json>
           source: string
+          telegram_update_id?: string | null
           waha_event_id?: string | null
         }
         Update: {
@@ -69,6 +71,7 @@ export type Database = {
           patient_id?: string | null
           payload?: NonNullable<Json>
           source?: string
+          telegram_update_id?: string | null
           waha_event_id?: string | null
         }
         Relationships: [
@@ -150,6 +153,103 @@ export type Database = {
             columns: ["patient_id"]
             isOneToOne: false
             referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      demo_patients: {
+        Row: {
+          care_note: string | null
+          created_at: string
+          full_name: string
+          id: string
+          join_token: string | null
+          join_token_expires_at: string | null
+          phone_number: string | null
+          telegram_chat_id: string | null
+          telegram_joined_at: string | null
+          telegram_status: string
+          telegram_stopped_at: string | null
+          telegram_username: string | null
+          visitor_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          care_note?: string | null
+          created_at?: string
+          full_name: string
+          id?: string
+          join_token?: string | null
+          join_token_expires_at?: string | null
+          phone_number?: string | null
+          telegram_chat_id?: string | null
+          telegram_joined_at?: string | null
+          telegram_status?: string
+          telegram_stopped_at?: string | null
+          telegram_username?: string | null
+          visitor_id?: string
+        }
+        Update: {
+          care_note?: string | null
+          created_at?: string
+          full_name?: string
+          id?: string
+          join_token?: string | null
+          join_token_expires_at?: string | null
+          phone_number?: string | null
+          telegram_chat_id?: string | null
+          telegram_joined_at?: string | null
+          telegram_status?: string
+          telegram_stopped_at?: string | null
+          telegram_username?: string | null
+          visitor_id?: string
+        }
+        Relationships: []
+      }
+      demo_reminders: {
+        Row: {
+          created_at: string
+          delivery_status: string
+          demo_patient_id: string
+          id: string
+          message_text: string
+          reminder_type: string
+          reply_status: string
+          sent_at: string | null
+          telegram_message_id: string | null
+          visitor_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          delivery_status?: string
+          demo_patient_id: string
+          id?: string
+          message_text: string
+          reminder_type?: string
+          reply_status?: string
+          sent_at?: string | null
+          telegram_message_id?: string | null
+          visitor_id: string
+        }
+        Update: {
+          created_at?: string
+          delivery_status?: string
+          demo_patient_id?: string
+          id?: string
+          message_text?: string
+          reminder_type?: string
+          reply_status?: string
+          sent_at?: string | null
+          telegram_message_id?: string | null
+          visitor_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "demo_reminders_demo_patient_id_fkey"
+            columns: ["demo_patient_id"]
+            isOneToOne: false
+            referencedRelation: "demo_patients"
             referencedColumns: ["id"]
           },
         ]
@@ -316,8 +416,15 @@ export type Database = {
           doctor_id: string | null
           full_name: string
           id: string
+          join_token: string | null
+          join_token_expires_at: string | null
           med_miss_threshold: number
           phone_number: string
+          telegram_chat_id: string | null
+          telegram_joined_at: string | null
+          telegram_status: string
+          telegram_stopped_at: string | null
+          telegram_username: string | null
           waha_lid: string | null
           welcome_sent_at: string | null
           whatsapp_verified: boolean | null
@@ -329,8 +436,15 @@ export type Database = {
           doctor_id?: string | null
           full_name: string
           id?: string
+          join_token?: string | null
+          join_token_expires_at?: string | null
           med_miss_threshold?: number
           phone_number: string
+          telegram_chat_id?: string | null
+          telegram_joined_at?: string | null
+          telegram_status?: string
+          telegram_stopped_at?: string | null
+          telegram_username?: string | null
           waha_lid?: string | null
           welcome_sent_at?: string | null
           whatsapp_verified?: boolean | null
@@ -341,8 +455,15 @@ export type Database = {
           doctor_id?: string | null
           full_name?: string
           id?: string
+          join_token?: string | null
+          join_token_expires_at?: string | null
           med_miss_threshold?: number
           phone_number?: string
+          telegram_chat_id?: string | null
+          telegram_joined_at?: string | null
+          telegram_status?: string
+          telegram_stopped_at?: string | null
+          telegram_username?: string | null
           waha_lid?: string | null
           welcome_sent_at?: string | null
           whatsapp_verified?: boolean | null
@@ -384,6 +505,7 @@ export type Database = {
           retry_count: number
           scheduled_at: string
           sent_at: string | null
+          telegram_message_id: string | null
           waha_message_id: string | null
         }
         ComputedFields: never
@@ -406,6 +528,7 @@ export type Database = {
           retry_count?: number
           scheduled_at: string
           sent_at?: string | null
+          telegram_message_id?: string | null
           waha_message_id?: string | null
         }
         Update: {
@@ -427,6 +550,7 @@ export type Database = {
           retry_count?: number
           scheduled_at?: string
           sent_at?: string | null
+          telegram_message_id?: string | null
           waha_message_id?: string | null
         }
         Relationships: [
@@ -808,6 +932,24 @@ export type Database = {
       decide_reschedule: {
         Args: { p_approve: boolean; p_id: string; p_new_time?: string }
         Returns: undefined
+      }
+      ensure_demo_patient_join_token: {
+        Args: { p_demo_patient_id: string; p_force?: boolean }
+        Returns: {
+          id: string
+          join_token: string
+          join_token_expires_at: string
+          telegram_status: string
+        }[]
+      }
+      ensure_patient_join_token: {
+        Args: { p_force?: boolean; p_patient_id: string }
+        Returns: {
+          id: string
+          join_token: string
+          join_token_expires_at: string
+          telegram_status: string
+        }[]
       }
       is_doctor: { Args: Record<PropertyKey, never>; Returns: boolean }
       my_doctor_id: { Args: Record<PropertyKey, never>; Returns: string }

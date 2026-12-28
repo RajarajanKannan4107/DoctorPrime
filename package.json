@@ -13,6 +13,7 @@
     "@supabase/supabase-js": "^2.121.0",
     "lucide-react": "^1.96.0",
     "papaparse": "^5.7.2",
+    "qrcode.react": "^4.2.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-hook-form": "^7.94.0",

@@ -20,7 +20,6 @@ export default function ProfilePage() {
 
   const [fullName, setFullName] = useState(profile?.full_name || "");
   const [clinicName, setClinicName] = useState(profile?.clinic_name || "");
-  const [whatsappNumber, setWhatsappNumber] = useState(profile?.whatsapp_number || "");
   const [breakfastTime, setBreakfastTime] = useState(profile?.breakfast_time || "08:00");
   const [lunchTime, setLunchTime] = useState(profile?.lunch_time || "13:00");
   const [dinnerTime, setDinnerTime] = useState(profile?.dinner_time || "20:00");
@@ -30,7 +29,6 @@ export default function ProfilePage() {
   useEffect(() => {
     setFullName(profile?.full_name || "");
     setClinicName(profile?.clinic_name || "");
-    setWhatsappNumber(profile?.whatsapp_number || "");
     if (profile?.breakfast_time) setBreakfastTime(profile.breakfast_time.slice(0, 5));
     if (profile?.lunch_time) setLunchTime(profile.lunch_time.slice(0, 5));
     if (profile?.dinner_time) setDinnerTime(profile.dinner_time.slice(0, 5));
@@ -51,7 +49,6 @@ export default function ProfilePage() {
         ...(role === "doctor"
           ? {
               clinic_name: clinicName.trim(),
-              whatsapp_number: whatsappNumber.trim() || null,
               breakfast_time: breakfastTime,
               lunch_time: lunchTime,
               dinner_time: dinnerTime,
@@ -143,18 +140,6 @@ export default function ProfilePage() {
               )}
             </div>
 
-            {role === "doctor" && (
-              <div className="nfu-field" style={{ marginTop: 14 }}>
-                <label htmlFor="pf-wa">Clinic WhatsApp number <span className="np-optional">(optional)</span></label>
-                <input
-                  id="pf-wa"
-                  type="tel"
-                  value={whatsappNumber}
-                  onChange={(event) => setWhatsappNumber(event.target.value)}
-                  placeholder="e.g. 919876543210"
-                />
-              </div>
-            )}
           </section>
 
           {role === "doctor" && (

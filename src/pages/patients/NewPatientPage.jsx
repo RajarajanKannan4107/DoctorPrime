@@ -1,8 +1,9 @@
 import React, { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { ArrowLeft, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, Plus, Send, Trash2 } from "lucide-react";
 import toast from "react-hot-toast";
 import ClinicShell from "../../components/ClinicShell.jsx";
+import TelegramJoinModal from "../../components/TelegramJoinModal.jsx";
 import { useAuth } from "../../context/AuthContext";
 import {
   createInitialFollowUp,
@@ -33,6 +34,7 @@ export default function NewPatientPage() {
   const [formError, setFormError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [created, setCreated] = useState(null);
+  const [telegramModalPatient, setTelegramModalPatient] = useState(null);
   const [createMedication, setCreateMedication] = useState(false);
   const [medications, setMedications] = useState([
     { id: 1, name: "", dose: "", startDate: "", endDate: "", breakfast: false, lunch: false, dinner: false },
@@ -163,11 +165,25 @@ export default function NewPatientPage() {
               <strong>{created.patient.full_name}</strong> was added to your clinic directory.
               {created.followUp ? " An initial follow-up was scheduled." : ""}
             </p>
-            <div className="wa-action-row">
+            <div className="tg-offer-card">
+              <div>
+                <strong>Connect {created.patient.full_name} on Telegram</strong>
+                <p>Share their QR code or join link now so they can start receiving clinic reminders.</p>
+              </div>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => setTelegramModalPatient(created.patient)}
+              >
+                <Send size={15} />
+                <span>Telegram link</span>
+              </button>
+            </div>
+            <div className="tg-success-actions">
               <Link className="btn btn-secondary" to="/patients">
                 Patient directory
               </Link>
-              <Link className="btn btn-primary" to={`/patient/${created.patient.id}`}>
+              <Link className="btn btn-tint" to={`/patient/${created.patient.id}`}>
                 Open patient record
               </Link>
             </div>
@@ -192,7 +208,7 @@ export default function NewPatientPage() {
                     {errors.name && <span className="np-error">{errors.name}</span>}
                   </div>
                   <div className="nfu-field">
-                    <label htmlFor="np-phone">Phone / WhatsApp number <span className="np-req">*</span></label>
+                    <label htmlFor="np-phone">Phone number <span className="np-req">*</span></label>
                     <input id="np-phone" name="phone" type="tel" inputMode="tel" placeholder="9876543210" required />
                     {errors.phone && <span className="np-error">{errors.phone}</span>}
                   </div>
@@ -200,7 +216,7 @@ export default function NewPatientPage() {
                 <label className="np-check-row" htmlFor="np-consent">
                   <input id="np-consent" name="consent" type="checkbox" defaultChecked={false} />
                   <span>
-                    <strong>WhatsApp reminder consent</strong>
+                    <strong>Telegram reminder consent</strong>
                     <small>Check only if the patient has granted consent now (saved as granted); otherwise saved as pending.</small>
                   </span>
                 </label>
@@ -367,6 +383,15 @@ export default function NewPatientPage() {
           </>
         )}
       </div>
+
+      <TelegramJoinModal
+        patient={telegramModalPatient}
+        onClose={() => setTelegramModalPatient(null)}
+        onPatientUpdated={(updated) => {
+          setCreated((prev) => (prev ? { ...prev, patient: { ...prev.patient, ...updated } } : prev));
+          setTelegramModalPatient((prev) => (prev ? { ...prev, ...updated } : prev));
+        }}
+      />
     </ClinicShell>
   );
 }

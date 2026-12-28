@@ -71,7 +71,7 @@ export default function NewFollowUpPage() {
             <div className="nfu-success-icon">✓</div>
             <h2>Follow-up created</h2>
             <p>The follow-up has been added to your clinic recovery queue.</p>
-            <div className="wa-action-row">
+            <div className="tg-success-actions">
               <button
                 type="button"
                 className="btn btn-secondary"
@@ -135,7 +135,7 @@ export default function NewFollowUpPage() {
                     if (!chosen || chosen.consent_status === "granted") return null;
                     return (
                       <p className="form-message" role="status" style={{ marginBottom: 16 }}>
-                        Warning: This patient&apos;s consent_status is &ldquo;{chosen.consent_status || "pending"}&rdquo; (not granted). No WhatsApp reminder will be created.
+                        Warning: This patient&apos;s consent_status is &ldquo;{chosen.consent_status || "pending"}&rdquo; (not granted). No Telegram reminder will be created.
                       </p>
                     );
                   })()}
