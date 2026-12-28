@@ -1,262 +1,223 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React from "react";
 import { Link } from "react-router-dom";
-import logoUrl from "../../assets/doctorprime-logo.png";
+import { ArrowRight, BellRing, ExternalLink, QrCode, Send, Terminal, UserPlus } from "lucide-react";
+import brandMarkUrl from "../../assets/doctorprime-mark.png";
+import { getBotUsername } from "../../services/telegramService";
 
-const demoClinics = [
-  { name: "Sample Family Clinic", focus: "General practice", area: "Sample area" },
-  { name: "Demo Primary Care Clinic", focus: "Primary care", area: "Demo district" },
-  { name: "Example Follow-up Clinic", focus: "Follow-up support", area: "Sample area" },
+const STEPS = [
+  {
+    number: "01",
+    icon: UserPlus,
+    title: "Add patient",
+    description: "Record the patient's name, mobile number, and reminder consent in one quick form.",
+  },
+  {
+    number: "02",
+    icon: QrCode,
+    title: "Scan QR",
+    description: "Open their Telegram link popup. The patient scans the QR code or opens the link and taps Start.",
+  },
+  {
+    number: "03",
+    icon: BellRing,
+    title: "Get reminders",
+    description: "Follow-up and medication reminders go to Telegram, while your clinic tracks live join and reply status.",
+  },
 ];
-
-const processSteps = [
-  ["Set the next visit", "A clinic team member records when the patient should return."],
-  ["Plan a reminder", "The patient is meant to receive a reminder at a suitable time and in their language."],
-  ["Watch for a response", "They can confirm, ask to reschedule, or request a call—or not respond."],
-  ["Create a staff task", "If there is no reply or the visit is missed, give the follow-up an owner and deadline."],
-  ["Record the outcome", "Staff note what happened before the follow-up task is closed."],
-];
-
-
-
-function ClinicSearchResult({ clinic }) {
-  return (
-    <article className="clinic-result">
-      <span className="result-mark" aria-hidden="true">+</span>
-      <span className="result-copy">
-        <strong>{clinic.name}</strong>
-        <small>{clinic.focus} · {clinic.area}</small>
-      </span>
-      <span className="result-badge">SAMPLE</span>
-    </article>
-  );
-}
 
 export default function HomePage() {
-  const [query, setQuery] = useState("");
-  const [location, setLocation] = useState("");
-  const [showResults, setShowResults] = useState(false);
-  const [searchCount, setSearchCount] = useState(0);
-  const resultsRef = useRef(null);
+  const botUsername = getBotUsername() || "doctorprime4107bot";
+  const botUrl = `https://t.me/${botUsername}`;
 
-  const matches = useMemo(() => {
-    const normalizedQuery = query.trim().toLowerCase();
-    const normalizedLocation = location.trim().toLowerCase();
-    return demoClinics.filter((clinic) => {
-      const details = `${clinic.name} ${clinic.focus} ${clinic.area}`.toLowerCase();
-      return (!normalizedQuery || details.includes(normalizedQuery))
-        && (!normalizedLocation || clinic.area.toLowerCase().includes(normalizedLocation));
-    });
-  }, [query, location]);
-
-  useEffect(() => {
-    if (!searchCount) return;
-    const behavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
-    resultsRef.current?.scrollIntoView({ behavior, block: "start" });
-  }, [searchCount]);
-
-  function runSearch(event) {
-    event?.preventDefault();
-    setShowResults(true);
-    setSearchCount((count) => count + 1);
-  }
+  const botCommands = [
+    {
+      command: "/start <token>",
+      summary: "Connects a patient to their clinic record using the one-time token from their QR code or join link.",
+    },
+    {
+      command: "/stop",
+      summary: "Pauses all clinic reminders immediately and updates the patient's status in DoctorPrime to Stopped.",
+    },
+  ];
 
   return (
-    <>
-      <header className="site-header">
-        <div className="container header-inner">
-          <Link className="brand" to="/" aria-label="DoctorPrime home">
-            <img src={logoUrl} alt="DoctorPrime Automation Systems" />
+    <div className="dp-home">
+      <header className="dp-home-header">
+        <div className="dp-home-container dp-home-nav-inner">
+          <Link className="dp-home-brand" to="/" aria-label="DoctorPrime home">
+            <img className="dp-home-brand-mark" src={brandMarkUrl} alt="" />
+            <span className="dp-home-brand-text">
+              <strong>DoctorPrime</strong>
+              <small>Clinic Follow-ups</small>
+            </span>
           </Link>
-          <nav className="main-nav" aria-label="Main navigation">
-            <a className="is-active" href="#clinic-search">Find a clinic</a>
-            <a href="#how-it-works">Follow-ups</a>
-            <Link to="/for-clinics">For clinics</Link>
+          <nav className="dp-home-nav" aria-label="Primary navigation">
+            <a href="#how-it-works">How it works</a>
+            <a href="#bot-commands">Telegram bot</a>
+            <Link to="/for-clinics">Workflow guide</Link>
           </nav>
-          <div className="header-actions">
-            <Link className="sign-in-link" to="/login">Sign in</Link>
-            <Link className="button button-small" to="/clinic-demo">Clinic demo</Link>
+          <div className="dp-home-actions">
+            <Link className="dp-home-signin" to="/login">Sign in</Link>
+            <Link className="dp-home-btn dp-home-btn-soft dp-home-btn-sm" to="/clinic-demo">
+              Clinic demo
+            </Link>
           </div>
         </div>
       </header>
 
       <main>
-        <section className="hero" id="clinic-search">
-          <div className="container hero-content">
-            <div className="hero-copy">
-              <p className="eyebrow"><span /> CARE THAT FOLLOWS THROUGH</p>
-              <h1>Find care nearby.<br />Keep every follow-up moving.</h1>
-              <p className="hero-lede">
-                Find a clinic or see how DoctorPrime helps small clinic teams act when a patient
-                misses a visit or doesn’t reply.
+        <section className="dp-home-hero">
+          <div className="dp-home-container dp-home-hero-grid">
+            <div className="dp-home-hero-copy">
+              <span className="dp-home-pill">
+                <Send size={13} aria-hidden="true" />
+                <span>Clinic follow-ups on Telegram · @{botUsername}</span>
+              </span>
+              <h1>Keep every patient follow-up moving.</h1>
+              <p className="dp-home-lede">
+                DoctorPrime gives small clinics one workspace to schedule follow-up visits, manage
+                medication reminders, and connect patients to Telegram — without spreadsheets or
+                manual chasing.
               </p>
-              <form className="clinic-search" onSubmit={runSearch}>
-                <label className="search-field clinic-query">
-                  <span>Clinic, doctor, or care type</span>
-                  <input
-                    type="search"
-                    placeholder="e.g. family clinic"
-                    value={query}
-                    onChange={(event) => setQuery(event.target.value)}
-                  />
-                </label>
-                <label className="search-field clinic-location">
-                  <span>Area</span>
-                  <input
-                    type="search"
-                    placeholder="e.g. sample area"
-                    value={location}
-                    onChange={(event) => setLocation(event.target.value)}
-                  />
-                </label>
-                <button className="button search-button" type="submit"><span aria-hidden="true">⌕</span> Find a clinic</button>
-              </form>
-              <p className="hero-note">Sample clinic search · Synthetic listings only · Doctors are not verified</p>
+              <div className="dp-home-cta-group">
+                <Link className="dp-home-btn dp-home-btn-primary" to="/clinic-demo">
+                  <span>Try the interactive demo</span>
+                  <ArrowRight size={16} aria-hidden="true" />
+                </Link>
+                <p className="dp-home-cta-note">
+                  Self-guided clinic sandbox — add a test patient and scan a real{" "}
+                  <code>@{botUsername}</code> QR code.{" "}
+                  <Link to="/login">Already have a clinic account? Sign in</Link>
+                </p>
+              </div>
             </div>
 
-            <div className="hero-stats">
-              <div className="hero-stat">
-                <strong>3 languages</strong>
-                <span>Reminders in English, Hindi & Telugu</span>
-              </div>
-              <div className="hero-stat-divider" aria-hidden="true" />
-              <div className="hero-stat">
-                <strong>Zero duplicates</strong>
-                <span>Idempotency-safe retry on every reminder</span>
-              </div>
-              <div className="hero-stat-divider" aria-hidden="true" />
-              <div className="hero-stat">
-                <strong>Full audit trail</strong>
-                <span>Every action logged — consent, opt-out, delivery</span>
-              </div>
-              <div className="hero-stat-divider" aria-hidden="true" />
-              <div className="hero-stat">
-                <strong>WhatsApp-native</strong>
-                <span>Patients reply in the app they already use</span>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section
-          className="search-results-section"
-          id="clinic-search-results"
-          hidden={!showResults}
-          ref={resultsRef}
-        >
-          <div className="container">
-            <div className="results-heading">
-              <div><p className="eyebrow">DEMO DIRECTORY</p><h2>{matches.length ? "Sample clinic listings" : "No sample listings found"}</h2></div>
-              <span className="sample-label">SYNTHETIC · NOT VERIFIED</span>
-            </div>
-            <div className="clinic-results" aria-live="polite">
-              {matches.length
-                ? matches.map((clinic) => <ClinicSearchResult key={clinic.name} clinic={clinic} />)
-                : <p className="empty-results">No sample listings matched. Try a broader clinic type or area.</p>}
-            </div>
-            <p className="listing-note">These are fictional demo listings, not real clinics or recommendations.</p>
-          </div>
-        </section>
-
-        <section className="section how-section" id="how-it-works">
-          <div className="container">
-            <div className="section-heading">
-              <p className="eyebrow">HOW IT WORKS</p>
-              <h2>Make sure the next step has an owner.</h2>
-              <p>Follow the visit from the date a clinic sets to the outcome its staff records.</p>
-            </div>
-            <div className="process-grid">
-              {processSteps.map(([title, description], index) => (
-                <div className="process-step" key={title}>
-                  <span className="process-num">{String(index + 1).padStart(2, "0")}</span>
-                  <h3>{title}</h3>
-                  <p>{description}</p>
+            <aside className="dp-home-preview" aria-label="How patient onboarding looks">
+              <div className="dp-home-preview-head">
+                <div className="dp-home-preview-brand">
+                  <img src={brandMarkUrl} alt="" />
+                  <div>
+                    <span className="dp-home-preview-eyebrow">PATIENT ONBOARDING</span>
+                    <h2>From visit desk to Telegram in under a minute</h2>
+                  </div>
                 </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        <section className="section audience-section" id="for-clinics">
-          <div className="container audience-grid">
-            <article className="audience-card clinic-card">
-              <p className="eyebrow">FOR CLINIC TEAMS</p>
-              <h2>Less chasing. Clearer ownership.</h2>
-              <p>Keep unanswered reminders and missed visits visible, with a person responsible for the next step.</p>
-              <ul>
-                <li>See follow-ups that need attention</li>
-                <li>Assign a staff owner and due date</li>
-                <li>Record the outcome before closing a task</li>
-              </ul>
-            </article>
-            <article className="audience-card patient-card">
-              <p className="eyebrow">FOR PATIENTS</p>
-              <h2>Simple ways to stay in touch.</h2>
-              <p>The product is designed to make follow-ups easier to respond to and local care easier to discover.</p>
-              <ul>
-                <li>Reminder timing and language that suit the patient</li>
-                <li>Reply to confirm, reschedule, or request a call</li>
-                <li>Find nearby clinics through public profiles</li>
-              </ul>
-              <p className="planned-note">These patient-facing services are concepts for the demo—not live services.</p>
-            </article>
-          </div>
-        </section>
-
-        <section className="section discovery-section" id="clinic-discovery">
-          <div className="container discovery-grid">
-            <div>
-              <p className="eyebrow">CLINIC DISCOVERY</p>
-              <h2>Help nearby patients find a clinic.</h2>
-              <p className="section-copy">
-                DoctorPrime’s planned public profiles give small clinics a way to introduce their
-                practice to people nearby. Clinic search in this hackathon demo uses sample listings.
-              </p>
-              <p className="planned-note">Live listings and doctor verification are not built.</p>
-            </div>
-            <div className="listing-preview" aria-label="Sample clinic listing preview">
-              <p className="preview-label">WHAT A PUBLIC PROFILE COULD INCLUDE</p>
-              <div className="profile-preview">
-                <span className="listing-mark" aria-hidden="true">+</span>
-                <span><strong>Clinic name and location</strong><small>Added by the clinic · Not verified in this demo</small></span>
+                <span className="dp-home-badge dp-home-badge-purple">3 states</span>
               </div>
-              <div className="profile-preview">
-                <span className="listing-mark" aria-hidden="true">↗</span>
-                <span><strong>Ways to get in touch</strong><small>Contact details and next steps</small></span>
+
+              <div className="dp-home-preview-list">
+                <div className="dp-home-preview-row">
+                  <div>
+                    <strong>1. Patient added</strong>
+                    <small>Clinic generates a unique, expiring Telegram join token</small>
+                  </div>
+                  <span className="dp-home-badge dp-home-badge-amber">Not joined</span>
+                </div>
+                <div className="dp-home-preview-row">
+                  <div>
+                    <strong>2. Patient taps Start in @{botUsername}</strong>
+                    <small>Bot verifies token and links their chat ID in the database</small>
+                  </div>
+                  <span className="dp-home-badge dp-home-badge-emerald">Joined</span>
+                </div>
+                <div className="dp-home-preview-row">
+                  <div>
+                    <strong>3. Patient sends /stop anytime</strong>
+                    <small>Status updates immediately so automated reminders halt</small>
+                  </div>
+                  <span className="dp-home-badge dp-home-badge-rose">Stopped</span>
+                </div>
               </div>
-              <p className="listing-note">Public profiles and real clinic search are not connected yet.</p>
+            </aside>
+          </div>
+        </section>
+
+        <section className="dp-home-steps-section" id="how-it-works">
+          <div className="dp-home-container">
+            <div className="dp-home-section-head">
+              <span className="dp-home-eyebrow">HOW IT WORKS</span>
+              <h2>Three steps from clinic desk to patient reminder</h2>
+              <p>Built so any doctor or front-desk staff member can onboard patients without technical help.</p>
+            </div>
+
+            <div className="dp-home-steps-grid">
+              {STEPS.map((step) => {
+                const Icon = step.icon;
+                return (
+                  <article className="dp-home-step-card" key={step.number}>
+                    <div className="dp-home-step-top">
+                      <span className="dp-home-step-icon" aria-hidden="true">
+                        <Icon size={18} />
+                      </span>
+                      <span className="dp-home-step-num">STEP {step.number}</span>
+                    </div>
+                    <h3>{step.title}</h3>
+                    <p>{step.description}</p>
+                  </article>
+                );
+              })}
             </div>
           </div>
         </section>
 
-        <section className="pilot-section">
-          <div className="container pilot-inner">
-            <div>
-              <p className="eyebrow">BUILT FOR A SMALL-CLINIC PILOT</p>
-              <h2>Start with the follow-up that usually gets missed.</h2>
-              <p>The project pitch proposes a free 30-day pilot with a small group of clinics.</p>
-            </div>
-          </div>
-        </section>
+        <section className="dp-home-bot-section" id="bot-commands">
+          <div className="dp-home-container">
+            <div className="dp-home-bot-card">
+              <div className="dp-home-bot-head">
+                <div>
+                  <span className="dp-home-eyebrow">TELEGRAM BOT COMMANDS</span>
+                  <h2>Connect using @{botUsername}</h2>
+                  <p>
+                    Patients open <strong>@{botUsername}</strong> by scanning their clinic QR code.
+                    No manual typing is needed to link — the token is embedded in the link.
+                  </p>
+                </div>
+                <a
+                  className="dp-home-btn dp-home-btn-soft dp-home-btn-sm"
+                  href={botUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <Send size={14} aria-hidden="true" />
+                  <span>Open @{botUsername}</span>
+                  <ExternalLink size={13} aria-hidden="true" />
+                </a>
+              </div>
 
-        <section className="limits-section" aria-labelledby="limits-title">
-          <div className="container limits-inner">
-            <h2 id="limits-title">Prototype and safety notes</h2>
-            <p>
-              DoctorPrime is not a medical device and does not provide medical advice. For urgent
-              symptoms in India, contact emergency services on <strong>112</strong>. This demo uses
-              synthetic data; real patient-data use needs legal review under India’s DPDP Act.
-              WhatsApp reminders would require Meta-approved templates.
-            </p>
+              <div className="dp-home-commands-grid">
+                {botCommands.map((item) => (
+                  <div className="dp-home-command-item" key={item.command}>
+                    <div className="dp-home-command-code">
+                      <Terminal size={14} aria-hidden="true" />
+                      <code>{item.command}</code>
+                    </div>
+                    <p>{item.summary}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
         </section>
       </main>
 
-      <footer className="site-footer">
-        <div className="container footer-inner">
-          <Link className="footer-brand" to="/">DoctorPrime</Link>
-          <p>Hackathon project by Ganesh Tiwari, Rajarajan Kannan, Likith Reddy, and Omkar.</p>
+      <footer className="dp-home-footer">
+        <div className="dp-home-container dp-home-footer-inner">
+          <div className="dp-home-footer-brand">
+            <img src={brandMarkUrl} alt="" />
+            <div>
+              <strong>DoctorPrime</strong>
+              <p>
+                Clinic follow-up and reminder workspace. Not a medical device; for urgent medical help
+                in India, call 112.
+              </p>
+            </div>
+          </div>
+          <div className="dp-home-footer-links">
+            <Link to="/clinic-demo">Interactive demo</Link>
+            <Link to="/for-clinics">Workflow guide</Link>
+            <Link to="/login">Clinic sign in</Link>
+          </div>
         </div>
       </footer>
-    </>
+    </div>
   );
 }

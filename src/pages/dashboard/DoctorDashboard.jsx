@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useLocation, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
   AlertTriangle,
   ArrowRight,
@@ -10,14 +10,18 @@ import {
   ExternalLink,
   FileText,
   Pill,
+  QrCode,
   RefreshCw,
   Search,
   Upload,
+  UserPlus,
   Users,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import ClinicShell from "../../components/ClinicShell.jsx";
+import RescheduleModal from "../../components/RescheduleModal.jsx";
 import ResolveTaskModal from "../../components/ResolveTaskModal.jsx";
+import TelegramJoinModal from "../../components/TelegramJoinModal.jsx";
 import { useAuth } from "../../context/AuthContext";
 import {
   createAppointment,
@@ -26,11 +30,13 @@ import {
   getClinicDoctorId,
   getReportSignedUrl,
   loadClinicData,
+  rescheduleAppointment,
   resolveTask,
   setTaskInProgress,
   subscribeClinicUpdates,
   uploadReport,
 } from "../../services/clinicService";
+import { createPatient } from "../../services/patientService";
 
 const VALID_VIEWS = new Set(["overview", "medication", "reports", "history"]);
 
@@ -65,6 +71,7 @@ function statusBadgeClass(status = "") {
 
 export default function DoctorDashboard() {
   const location = useLocation();
+  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { profile, role } = useAuth();
   const doctorId = getClinicDoctorId(profile, role);
@@ -91,7 +98,17 @@ export default function DoctorDashboard() {
   const [historyQuery, setHistoryQuery] = useState("");
   const [resolvingTask, setResolvingTask] = useState(null);
   const [resolvingBusy, setResolvingBusy] = useState(false);
+  const [reviewingReschedule, setReviewingReschedule] = useState(null);
+  const [rescheduleAppointmentTarget, setRescheduleAppointmentTarget] = useState(null);
+  const [rescheduleBusy, setRescheduleBusy] = useState(false);
+  const [telegramPatient, setTelegramPatient] = useState(null);
   const [busyId, setBusyId] = useState("");
+
+  // Quick add patient form (workspace)
+  const [quickPatientName, setQuickPatientName] = useState("");
+  const [quickPatientPhone, setQuickPatientPhone] = useState("");
+  const [quickPatientConsent, setQuickPatientConsent] = useState(false);
+  const [quickPatientBusy, setQuickPatientBusy] = useState(false);
 
   // Appointment form
   const [appointmentPatientId, setAppointmentPatientId] = useState("");
@@ -144,6 +161,11 @@ export default function DoctorDashboard() {
   const patientById = useMemo(
     () => new Map(data.patients.map((patient) => [patient.id, patient])),
     [data.patients]
+  );
+
+  const appointmentById = useMemo(
+    () => new Map(data.appointments.map((apt) => [apt.id, apt])),
+    [data.appointments]
   );
 
   const openTasks = useMemo(() => data.tasks.filter(isTaskOpen), [data.tasks]);
@@ -203,16 +225,69 @@ export default function DoctorDashboard() {
     }
   }
 
-  async function handleReschedule(requestId, approve) {
+  async function handleReschedule(requestId, approve, newTime = null) {
     setBusyId(requestId);
+    setRescheduleBusy(true);
     try {
-      await decideReschedule(requestId, approve);
-      toast.success(approve ? "Reschedule approved" : "Reschedule rejected");
+      await decideReschedule(requestId, approve, newTime);
+      toast.success(approve ? "Reschedule approved and appointment updated" : "Reschedule rejected");
+      setReviewingReschedule(null);
       await refresh({ silent: true });
     } catch (err) {
       toast.error(err.message || "Unable to decide the reschedule request.");
     } finally {
       setBusyId("");
+      setRescheduleBusy(false);
+    }
+  }
+
+  async function handleSaveAppointmentReschedule(appointmentId, scheduledAt, notes) {
+    setRescheduleBusy(true);
+    try {
+      await rescheduleAppointment({ appointmentId, scheduledAt, notes });
+      toast.success("Appointment rescheduled");
+      setRescheduleAppointmentTarget(null);
+      await refresh({ silent: true });
+    } catch (err) {
+      toast.error(err.message || "Unable to reschedule appointment.");
+    } finally {
+      setRescheduleBusy(false);
+    }
+  }
+
+  async function handleQuickAddPatient(event) {
+    event.preventDefault();
+    const name = quickPatientName.trim();
+    const digits = quickPatientPhone.replace(/\D/g, "");
+    const valid = digits.length === 10 || /^91\d{10}$/.test(digits);
+    if (!name) {
+      toast.error("Enter the patient's full name.");
+      return;
+    }
+    if (!valid) {
+      toast.error("Enter a 10-digit Indian mobile number or 91 followed by 10 digits.");
+      return;
+    }
+    const normalizedPhone = digits.length === 10 ? `91${digits}` : digits;
+
+    setQuickPatientBusy(true);
+    try {
+      const created = await createPatient({
+        doctorId,
+        fullName: name,
+        phoneNumber: normalizedPhone,
+        consentStatus: quickPatientConsent ? "granted" : "pending",
+      });
+      toast.success("Patient added — share Telegram QR");
+      setQuickPatientName("");
+      setQuickPatientPhone("");
+      setQuickPatientConsent(false);
+      setData((prev) => ({ ...prev, patients: [created, ...prev.patients] }));
+      setTelegramPatient(created);
+    } catch (err) {
+      toast.error(err.message || "Unable to add patient.");
+    } finally {
+      setQuickPatientBusy(false);
     }
   }
 
@@ -408,7 +483,19 @@ export default function DoctorDashboard() {
                     <span>Delivery retries needed</span>
                   </div>
                 </article>
-                <article className="metric-card">
+                <article
+                  className="metric-card"
+                  role="button"
+                  tabIndex={0}
+                  style={{ cursor: "pointer" }}
+                  onClick={() => setQueueTab("reschedules")}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      setQueueTab("reschedules");
+                    }
+                  }}
+                >
                   <div className="metric-top">
                     <span>Pending reschedules</span>
                     <span className="metric-icon icon-amber"><CalendarClock size={16} /></span>
@@ -419,7 +506,19 @@ export default function DoctorDashboard() {
                     <span>Patient slot requests</span>
                   </div>
                 </article>
-                <article className="metric-card metric-card-tint">
+                <article
+                  className="metric-card metric-card-tint"
+                  role="button"
+                  tabIndex={0}
+                  style={{ cursor: "pointer" }}
+                  onClick={() => navigate("/patients")}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      navigate("/patients");
+                    }
+                  }}
+                >
                   <div className="metric-top">
                     <span>Registered patients</span>
                     <span className="metric-icon icon-green"><Users size={16} /></span>
@@ -510,6 +609,17 @@ export default function DoctorDashboard() {
                                 </td>
                                 <td style={{ textAlign: "right" }}>
                                   <div className="table-actions">
+                                    {patient && (
+                                      <button
+                                        type="button"
+                                        className="btn btn-tint btn-xs"
+                                        title="Telegram QR link"
+                                        onClick={() => setTelegramPatient(patient)}
+                                      >
+                                        <QrCode size={12} aria-hidden="true" />
+                                        <span>QR</span>
+                                      </button>
+                                    )}
                                     {(task.status === "open" || task.status === "pending") && (
                                       <button
                                         type="button"
@@ -535,6 +645,7 @@ export default function DoctorDashboard() {
 
                           {showReschedules && pendingReschedules.map((request) => {
                             const patient = patientById.get(request.patient_id);
+                            const currentAppointment = appointmentById.get(request.appointment_id);
                             const name = patient?.full_name || "Unknown patient";
                             return (
                               <tr key={request.id}>
@@ -552,17 +663,27 @@ export default function DoctorDashboard() {
                                   )}
                                 </td>
                                 <td><span className="badge badge-dot badge-amber">Reschedule</span></td>
-                                <td>{request.preferred_slot_text || displayDate(request.new_scheduled_at, true)}</td>
+                                <td>
+                                  <div>
+                                    {request.preferred_slot_text
+                                      || (request.new_scheduled_at ? displayDate(request.new_scheduled_at, true) : "Requested new slot")}
+                                  </div>
+                                  {currentAppointment && (
+                                    <small className="cell-muted">
+                                      Current visit: {displayDate(currentAppointment.scheduled_at, true)}
+                                    </small>
+                                  )}
+                                </td>
                                 <td style={{ textAlign: "right" }}>
                                   {role === "doctor" ? (
                                     <div className="table-actions">
                                       <button
                                         type="button"
-                                        className="btn btn-success btn-xs"
+                                        className="btn btn-primary btn-xs"
                                         disabled={busyId === request.id}
-                                        onClick={() => handleReschedule(request.id, true)}
+                                        onClick={() => setReviewingReschedule(request)}
                                       >
-                                        Approve
+                                        Review & approve
                                       </button>
                                       <button
                                         type="button"
@@ -602,13 +723,25 @@ export default function DoctorDashboard() {
                                 <td><span className="badge badge-dot badge-rose">Failed reminder</span></td>
                                 <td>{reminder.reminder_type} · {reminder.retry_count ?? 0} retries</td>
                                 <td style={{ textAlign: "right" }}>
-                                  {patient ? (
-                                    <Link className="btn btn-secondary btn-xs" to={`/patient/${patient.id}`}>
-                                      View patient
-                                    </Link>
-                                  ) : (
-                                    <span className="cell-muted">Auto-retry queued</span>
-                                  )}
+                                  <div className="table-actions">
+                                    {patient && (
+                                      <button
+                                        type="button"
+                                        className="btn btn-tint btn-xs"
+                                        onClick={() => setTelegramPatient(patient)}
+                                      >
+                                        <QrCode size={12} aria-hidden="true" />
+                                        <span>Telegram QR</span>
+                                      </button>
+                                    )}
+                                    {patient ? (
+                                      <Link className="btn btn-secondary btn-xs" to={`/patient/${patient.id}`}>
+                                        View patient
+                                      </Link>
+                                    ) : (
+                                      <span className="cell-muted">Auto-retry queued</span>
+                                    )}
+                                  </div>
                                 </td>
                               </tr>
                             );
@@ -636,21 +769,143 @@ export default function DoctorDashboard() {
                         {upcomingAppointments.map((apt) => {
                           const patient = patientById.get(apt.patient_id);
                           return (
-                            <Link
-                              key={apt.id}
-                              to={`/patient/${apt.patient_id}`}
-                              className="rail-item"
-                            >
-                              <span className="rail-item-copy">
+                            <div key={apt.id} className="rail-item">
+                              <Link to={`/patient/${apt.patient_id}`} className="rail-item-copy" style={{ textDecoration: "none", flex: 1 }}>
                                 <strong>{patient?.full_name || "Patient"}</strong>
                                 <small>{displayDate(apt.scheduled_at, true)}</small>
-                              </span>
-                              <span className={`badge ${statusBadgeClass(apt.status)}`}>{apt.status}</span>
-                            </Link>
+                              </Link>
+                              <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
+                                {patient && (
+                                  <button
+                                    type="button"
+                                    className="btn btn-tint btn-xs"
+                                    title="Telegram QR link"
+                                    aria-label={`Telegram link for ${patient.full_name}`}
+                                    onClick={() => setTelegramPatient(patient)}
+                                  >
+                                    <QrCode size={12} />
+                                  </button>
+                                )}
+                                <section className="content-card card-pad">
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                      <h2>Quick add patient</h2>
+                      <Link className="btn btn-ghost btn-xs" to="/patients/new" state={{ from: "/dashboard" }}>
+                        Full form
+                      </Link>
+                    </div>
+                    <p className="card-description" style={{ marginBottom: 14 }}>
+                      Add a patient right from your workspace and open their Telegram QR.
+                    </p>
+                    <form onSubmit={handleQuickAddPatient}>
+                      <div className="nfu-field">
+                        <label htmlFor="quick-patient-name">Full name</label>
+                        <input
+                          id="quick-patient-name"
+                          type="text"
+                          maxLength={80}
+                          placeholder="e.g. Aarav Mehta"
+                          value={quickPatientName}
+                          onChange={(event) => setQuickPatientName(event.target.value)}
+                        />
+                      </div>
+                      <div className="nfu-field">
+                        <label htmlFor="quick-patient-phone">Phone number</label>
+                        <input
+                          id="quick-patient-phone"
+                          type="tel"
+                          inputMode="tel"
+                          placeholder="9876543210"
+                          value={quickPatientPhone}
+                          onChange={(event) => setQuickPatientPhone(event.target.value)}
+                        />
+                      </div>
+                      <label className="np-check-row" htmlFor="quick-patient-consent" style={{ marginBottom: 14 }}>
+                        <input
+                          id="quick-patient-consent"
+                          type="checkbox"
+                          checked={quickPatientConsent}
+                          onChange={(event) => setQuickPatientConsent(event.target.checked)}
+                        />
+                        <span>
+                          <strong>Telegram reminder consent</strong>
+                          <small>Check if granted now; otherwise pending.</small>
+                        </span>
+                      </label>
+                      <button className="btn btn-primary full-width" type="submit" disabled={quickPatientBusy}>
+                        <UserPlus size={15} />
+                        <span>{quickPatientBusy ? "Saving…" : "Add patient & get QR"}</span>
+                      </button>
+                    </form>
+                  </section>
+
+                  {role === "doctor" && (
+                                  <button
+                                    type="button"
+                                    className="btn btn-secondary btn-xs"
+                                    onClick={() => setRescheduleAppointmentTarget(apt)}
+                                  >
+                                    Reschedule
+                                  </button>
+                                )}
+                                <span className={`badge ${statusBadgeClass(apt.status)}`}>{apt.status}</span>
+                              </div>
+                            </div>
                           );
                         })}
                       </div>
                     )}
+                  </section>
+
+                  <section className="content-card card-pad">
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+                      <h2>Quick add patient</h2>
+                      <Link className="btn btn-ghost btn-xs" to="/patients/new" state={{ from: "/dashboard" }}>
+                        Full form
+                      </Link>
+                    </div>
+                    <p className="card-description" style={{ marginBottom: 14 }}>
+                      Add a patient right from your workspace and open their Telegram QR.
+                    </p>
+                    <form onSubmit={handleQuickAddPatient}>
+                      <div className="nfu-field">
+                        <label htmlFor="quick-patient-name">Full name</label>
+                        <input
+                          id="quick-patient-name"
+                          type="text"
+                          maxLength={80}
+                          placeholder="e.g. Aarav Mehta"
+                          value={quickPatientName}
+                          onChange={(event) => setQuickPatientName(event.target.value)}
+                        />
+                      </div>
+                      <div className="nfu-field">
+                        <label htmlFor="quick-patient-phone">Phone number</label>
+                        <input
+                          id="quick-patient-phone"
+                          type="tel"
+                          inputMode="tel"
+                          placeholder="9876543210"
+                          value={quickPatientPhone}
+                          onChange={(event) => setQuickPatientPhone(event.target.value)}
+                        />
+                      </div>
+                      <label className="np-check-row" htmlFor="quick-patient-consent" style={{ marginBottom: 14 }}>
+                        <input
+                          id="quick-patient-consent"
+                          type="checkbox"
+                          checked={quickPatientConsent}
+                          onChange={(event) => setQuickPatientConsent(event.target.checked)}
+                        />
+                        <span>
+                          <strong>Telegram reminder consent</strong>
+                          <small>Check if granted now; otherwise pending.</small>
+                        </span>
+                      </label>
+                      <button className="btn btn-primary full-width" type="submit" disabled={quickPatientBusy}>
+                        <UserPlus size={15} />
+                        <span>{quickPatientBusy ? "Saving…" : "Add patient & get QR"}</span>
+                      </button>
+                    </form>
                   </section>
 
                   {role === "doctor" && (
@@ -796,7 +1051,7 @@ export default function DoctorDashboard() {
                 <div className="table-card-heading">
                   <div>
                     <h2>Active & past schedules</h2>
-                    <p className="card-description">Schedules synced with WhatsApp medication nudges.</p>
+                    <p className="card-description">Schedules synced with Telegram medication reminders.</p>
                   </div>
                 </div>
                 {data.medicationSchedules.length === 0 ? (
@@ -992,7 +1247,7 @@ export default function DoctorDashboard() {
                 <div>
                   <p className="eyebrow">DELIVERY RECORD</p>
                   <h1>Reminder history</h1>
-                  <p className="page-subtitle">Track outbound WhatsApp reminders, retries, and patient replies.</p>
+                  <p className="page-subtitle">Track outbound Telegram reminders, retries, and patient replies.</p>
                 </div>
                 <span className="badge badge-purple">{data.reminders.length} reminders logged</span>
               </div>
@@ -1098,6 +1353,38 @@ export default function DoctorDashboard() {
         onClose={() => setResolvingTask(null)}
         onConfirm={handleResolveConfirm}
         submitting={resolvingBusy}
+      />
+
+      <RescheduleModal
+        mode="request"
+        request={reviewingReschedule}
+        appointment={reviewingReschedule ? appointmentById.get(reviewingReschedule.appointment_id) : null}
+        patientName={reviewingReschedule ? patientById.get(reviewingReschedule.patient_id)?.full_name : ""}
+        onClose={() => setReviewingReschedule(null)}
+        onApproveRequest={(requestId, iso) => handleReschedule(requestId, true, iso)}
+        onRejectRequest={(requestId) => handleReschedule(requestId, false)}
+        submitting={rescheduleBusy}
+      />
+
+      <RescheduleModal
+        mode="appointment"
+        appointment={rescheduleAppointmentTarget}
+        patientName={rescheduleAppointmentTarget ? patientById.get(rescheduleAppointmentTarget.patient_id)?.full_name : ""}
+        onClose={() => setRescheduleAppointmentTarget(null)}
+        onSaveAppointment={handleSaveAppointmentReschedule}
+        submitting={rescheduleBusy}
+      />
+
+      <TelegramJoinModal
+        patient={telegramPatient}
+        onClose={() => setTelegramPatient(null)}
+        onPatientUpdated={(updated) => {
+          setData((prev) => ({
+            ...prev,
+            patients: prev.patients.map((p) => (p.id === updated.id ? { ...p, ...updated } : p)),
+          }));
+          setTelegramPatient((prev) => (prev && prev.id === updated.id ? { ...prev, ...updated } : prev));
+        }}
       />
     </ClinicShell>
   );

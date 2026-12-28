@@ -9,7 +9,6 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
-  MessageSquare,
   Pill,
   Plus,
   Sparkles,
@@ -169,18 +168,8 @@ export default function ClinicShell({
           })}
         </nav>
 
-        <p className="nav-label nav-label-spaced">CONNECTIONS & PREVIEW</p>
-        <nav className="main-nav" aria-label="Connections and demo navigation">
-          {role === "doctor" && (
-            <Link
-              to="/whatsapp"
-              className={`nav-link${activeNav === "whatsapp" ? " is-active" : ""}`}
-              aria-current={activeNav === "whatsapp" ? "page" : undefined}
-            >
-              <MessageSquare size={17} strokeWidth={1.9} aria-hidden="true" />
-              <span className="nav-link-text">WhatsApp</span>
-            </Link>
-          )}
+        <p className="nav-label nav-label-spaced">PREVIEW</p>
+        <nav className="main-nav" aria-label="Demo navigation">
           <Link to="/clinic-demo" className="nav-link">
             <Sparkles size={17} strokeWidth={1.9} aria-hidden="true" />
             <span className="nav-link-text">Clinic demo</span>

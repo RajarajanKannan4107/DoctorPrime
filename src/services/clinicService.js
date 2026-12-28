@@ -77,12 +77,47 @@ export async function setTaskInProgress(taskId) {
 
 export async function decideReschedule(requestId, approve, newTime = null) {
   const supabase = requireSupabase();
-  const { error } = await supabase.rpc("decide_reschedule", {
+  const payload = {
     p_id: requestId,
     p_approve: approve,
-    p_new_time: newTime || undefined,
-  });
+  };
+  if (approve && newTime) {
+    payload.p_new_time = newTime;
+  }
+  const { error } = await supabase.rpc("decide_reschedule", payload);
   if (error) throw error;
+}
+
+export async function rescheduleAppointment({ appointmentId, scheduledAt, notes }) {
+  const supabase = requireSupabase();
+  const updates = {
+    scheduled_at: scheduledAt,
+    status: "scheduled",
+    updated_at: new Date().toISOString(),
+  };
+  if (notes !== undefined) {
+    updates.notes = notes || null;
+  }
+  const { data, error } = await supabase
+    .from("appointments")
+    .update(updates)
+    .eq("id", appointmentId)
+    .select("*")
+    .single();
+  if (error) throw error;
+  return data;
+}
+
+export async function updateAppointmentStatus(appointmentId, status) {
+  const supabase = requireSupabase();
+  const { data, error } = await supabase
+    .from("appointments")
+    .update({ status, updated_at: new Date().toISOString() })
+    .eq("id", appointmentId)
+    .select("*")
+    .single();
+  if (error) throw error;
+  return data;
 }
 
 export async function uploadReport({ doctorId, patientId, file, title, reportDate }) {
@@ -150,6 +185,16 @@ export function subscribePatientUpdates(patientId, onChange) {
       { event: "*", schema: "public", table: "patients", filter: `id=eq.${patientId}` },
       onChange
     )
+    .on(
+      "postgres_changes",
+      { event: "*", schema: "public", table: "reschedule_requests", filter: `patient_id=eq.${patientId}` },
+      onChange
+    )
+    .on(
+      "postgres_changes",
+      { event: "*", schema: "public", table: "appointments", filter: `patient_id=eq.${patientId}` },
+      onChange
+    )
     .subscribe();
 
   return () => supabase.removeChannel(channel);
@@ -204,6 +249,7 @@ export async function loadPatientRecord(patientId, doctorId) {
   const [
     patient,
     appointments,
+    rescheduleRequests,
     followUps,
     reminders,
     medicationSchedules,
@@ -212,6 +258,7 @@ export async function loadPatientRecord(patientId, doctorId) {
   ] = await Promise.all([
     supabase.from("patients").select("*").eq("id", patientId).eq("doctor_id", doctorId).single(),
     supabase.from("appointments").select("*").eq("patient_id", patientId).eq("doctor_id", doctorId).order("scheduled_at", { ascending: false }),
+    supabase.from("reschedule_requests").select("*").eq("patient_id", patientId).eq("doctor_id", doctorId).order("created_at", { ascending: false }),
     supabase.from("follow_ups").select("*").eq("patient_id", patientId).eq("doctor_id", doctorId).order("due_date", { ascending: false }),
     supabase.from("reminders").select("*").eq("patient_id", patientId).eq("doctor_id", doctorId).order("created_at", { ascending: false }),
     supabase.from("medication_schedules").select("*").eq("patient_id", patientId).eq("doctor_id", doctorId).order("start_date", { ascending: false }),
@@ -219,7 +266,7 @@ export async function loadPatientRecord(patientId, doctorId) {
     supabase.from("reports").select("*").eq("patient_id", patientId).eq("doctor_id", doctorId).order("created_at", { ascending: false }),
   ]);
 
-  const responses = { patient, appointments, followUps, reminders, medicationSchedules, scans, reports };
+  const responses = { patient, appointments, rescheduleRequests, followUps, reminders, medicationSchedules, scans, reports };
   for (const [name, response] of Object.entries(responses)) {
     if (response.error) throw new Error(`${name}: ${response.error.message}`);
   }
@@ -227,6 +274,7 @@ export async function loadPatientRecord(patientId, doctorId) {
   return {
     patient: patient.data,
     appointments: appointments.data || [],
+    rescheduleRequests: rescheduleRequests.data || [],
     followUps: followUps.data || [],
     reminders: reminders.data || [],
     medicationSchedules: medicationSchedules.data || [],

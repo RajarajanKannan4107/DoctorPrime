@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { AlertTriangle, CheckCircle2, Plus, RefreshCw, Search } from "lucide-react";
 import toast from "react-hot-toast";
 import ClinicShell from "../../components/ClinicShell.jsx";
+import RescheduleModal from "../../components/RescheduleModal.jsx";
 import ResolveTaskModal from "../../components/ResolveTaskModal.jsx";
 import { useAuth } from "../../context/AuthContext";
 import {
@@ -36,13 +37,15 @@ function priorityBadgeClass(priority) {
 export default function FollowUpsPage() {
   const { profile, role } = useAuth();
   const doctorId = getClinicDoctorId(profile, role);
-  const [data, setData] = useState({ tasks: [], reminders: [], reschedules: [], patients: [] });
+  const [data, setData] = useState({ tasks: [], reminders: [], reschedules: [], patients: [], appointments: [] });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
   const [resolvingTask, setResolvingTask] = useState(null);
   const [resolvingBusy, setResolvingBusy] = useState(false);
+  const [reviewingReschedule, setReviewingReschedule] = useState(null);
+  const [rescheduleBusy, setRescheduleBusy] = useState(false);
   const [busyId, setBusyId] = useState("");
 
   const refresh = useCallback(async ({ silent = false } = {}) => {
@@ -73,6 +76,11 @@ export default function FollowUpsPage() {
   const patientById = useMemo(
     () => new Map(data.patients.map((patient) => [patient.id, patient])),
     [data.patients]
+  );
+
+  const appointmentById = useMemo(
+    () => new Map((data.appointments || []).map((apt) => [apt.id, apt])),
+    [data.appointments]
   );
 
   const openTasks = useMemo(() => data.tasks.filter(isOpenTask), [data.tasks]);
@@ -174,16 +182,19 @@ export default function FollowUpsPage() {
     }
   }
 
-  async function decide(requestId, approve) {
+  async function decide(requestId, approve, newTime = null) {
     setBusyId(requestId);
+    setRescheduleBusy(true);
     try {
-      await decideReschedule(requestId, approve);
-      toast.success(approve ? "Reschedule approved" : "Reschedule rejected");
+      await decideReschedule(requestId, approve, newTime);
+      toast.success(approve ? "Reschedule approved and appointment updated" : "Reschedule rejected");
+      setReviewingReschedule(null);
       await refresh({ silent: true });
     } catch (err) {
       toast.error(err.message || "Unable to decide the reschedule request.");
     } finally {
       setBusyId("");
+      setRescheduleBusy(false);
     }
   }
 
@@ -351,11 +362,11 @@ export default function FollowUpsPage() {
                               <>
                                 <button
                                   type="button"
-                                  className="btn btn-success btn-xs"
+                                  className="btn btn-primary btn-xs"
                                   disabled={busyId === item.request.id}
-                                  onClick={() => decide(item.request.id, true)}
+                                  onClick={() => setReviewingReschedule(item.request)}
                                 >
-                                  Approve
+                                  Review & approve
                                 </button>
                                 <button
                                   type="button"
@@ -390,6 +401,17 @@ export default function FollowUpsPage() {
         onClose={() => setResolvingTask(null)}
         onConfirm={handleResolveConfirm}
         submitting={resolvingBusy}
+      />
+
+      <RescheduleModal
+        mode="request"
+        request={reviewingReschedule}
+        appointment={reviewingReschedule ? appointmentById.get(reviewingReschedule.appointment_id) : null}
+        patientName={reviewingReschedule ? patientById.get(reviewingReschedule.patient_id)?.full_name : ""}
+        onClose={() => setReviewingReschedule(null)}
+        onApproveRequest={(requestId, iso) => decide(requestId, true, iso)}
+        onRejectRequest={(requestId) => decide(requestId, false)}
+        submitting={rescheduleBusy}
       />
     </ClinicShell>
   );

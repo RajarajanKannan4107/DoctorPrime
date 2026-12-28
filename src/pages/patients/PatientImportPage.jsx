@@ -1,21 +1,32 @@
 import React, { useState } from "react";
 import Papa from "papaparse";
 import toast from "react-hot-toast";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { ArrowLeft, FileSpreadsheet } from "lucide-react";
 import ClinicShell from "../../components/ClinicShell.jsx";
+import { useAuth } from "../../context/AuthContext";
+import { createPatient, getPatientDoctorId } from "../../services/patientService";
 
 function validPhone(value) {
   const digits = value.replace(/\D/g, "");
-  return digits.length >= 8 && digits.length <= 15;
+  return digits.length === 10 || /^91\d{10}$/.test(digits);
+}
+
+function normalizePhone(value) {
+  const digits = value.replace(/\D/g, "");
+  return digits.length === 10 ? `91${digits}` : digits;
 }
 
 export default function PatientImportPage() {
+  const navigate = useNavigate();
+  const { profile, role } = useAuth();
+  const doctorId = getPatientDoctorId(profile, role);
   const [fileName, setFileName] = useState("");
   const [rows, setRows] = useState([]);
   const [invalidCount, setInvalidCount] = useState(0);
   const [error, setError] = useState("");
   const [warning, setWarning] = useState("");
+  const [importing, setImporting] = useState(false);
 
   function handleFileChange(event) {
     const file = event.target.files?.[0];
@@ -50,9 +61,9 @@ export default function PatientImportPage() {
         setRows(validRows);
         setInvalidCount(parsedRows.length - validRows.length);
         if (result.errors.length) {
-          setWarning(`${result.errors.length} parsing issue${result.errors.length === 1 ? "" : "s"} found; review the preview before continuing.`);
+          setWarning(`${result.errors.length} parsing issue${result.errors.length === 1 ? "" : "s"} found; review the preview before importing.`);
         } else if (!validRows.length) {
-          setError("No valid patient rows were found. Each row needs a name and a valid phone number.");
+          setError("No valid patient rows were found. Each row needs a name and a 10-digit Indian mobile number.");
         }
       },
       error: (parseError) => {
@@ -61,13 +72,42 @@ export default function PatientImportPage() {
     });
   }
 
-  function prepareDemoImport() {
+  async function handleImport() {
     if (!rows.length) {
       setError("Choose a CSV with valid patient rows first.");
       return;
     }
-    toast.success(`${rows.length} patient rows are ready for the demo import.`);
-    setWarning("Demo only — these rows were previewed but not saved to patient records.");
+    if (!doctorId) {
+      setError("No clinic is associated with this account.");
+      return;
+    }
+
+    setImporting(true);
+    setError("");
+    let createdCount = 0;
+    let failedCount = 0;
+
+    for (const row of rows) {
+      try {
+        await createPatient({
+          doctorId,
+          fullName: row.name,
+          phoneNumber: normalizePhone(row.phone),
+          consentStatus: "pending",
+        });
+        createdCount += 1;
+      } catch {
+        failedCount += 1;
+      }
+    }
+
+    setImporting(false);
+    if (createdCount > 0) {
+      toast.success(`Imported ${createdCount} patient${createdCount === 1 ? "" : "s"}`);
+      navigate("/patients");
+      return;
+    }
+    setError(`Unable to import rows (${failedCount} failed). Check for duplicate phone numbers or missing permissions.`);
   }
 
   return (
@@ -86,14 +126,14 @@ export default function PatientImportPage() {
         <div>
           <p className="eyebrow">PATIENT RECORDS</p>
           <h1>Import patients from CSV</h1>
-          <p className="page-subtitle">Validate a spreadsheet and preview patient records before importing.</p>
+          <p className="page-subtitle">Validate a spreadsheet and save new patient records to your clinic directory.</p>
         </div>
       </div>
 
       <div className="csv-import-grid">
         <section className="csv-import-card">
           <h2>Choose a CSV file</h2>
-          <p>Required columns: <strong>name</strong> and <strong>phone</strong>. Optional column: <strong>next_visit</strong>.</p>
+          <p>Required columns: <strong>name</strong> and <strong>phone</strong>.</p>
           <label className="csv-import-label" htmlFor="patient-csv">Patient CSV file</label>
           <input
             accept=".csv,text/csv"
@@ -107,24 +147,23 @@ export default function PatientImportPage() {
           {warning && <p className="csv-import-warning" role="status">{warning}</p>}
           <button
             className="btn btn-primary csv-import-submit"
-            disabled={!rows.length}
-            onClick={prepareDemoImport}
+            disabled={!rows.length || importing}
+            onClick={handleImport}
             type="button"
           >
             <FileSpreadsheet size={16} />
-            <span>Prepare demo import</span>
+            <span>{importing ? "Importing…" : `Import ${rows.length || ""} patients`}</span>
           </button>
         </section>
 
         <aside className="csv-import-card csv-import-guidance">
           <h2>Before you import</h2>
-          <p>Use one patient per row. Phone numbers should contain 8–15 digits; spaces and punctuation are allowed.</p>
+          <p>Use one patient per row with a 10-digit Indian mobile number (or <code>91</code> prefix). Imported patients start with consent pending and Telegram not joined.</p>
           {invalidCount > 0 && (
             <p className="csv-import-invalid-count">
               {invalidCount} row{invalidCount === 1 ? "" : "s"} excluded because the name or phone number was invalid.
             </p>
           )}
-          <p className="csv-import-privacy">Demo preview mode: rows are validated locally in your browser and not uploaded.</p>
         </aside>
       </div>
 
@@ -139,7 +178,6 @@ export default function PatientImportPage() {
                   <th>CSV row</th>
                   <th>Name</th>
                   <th>Phone</th>
-                  <th>Next visit</th>
                 </tr>
               </thead>
               <tbody>
@@ -148,7 +186,6 @@ export default function PatientImportPage() {
                     <td>{row.line}</td>
                     <td><strong>{row.name}</strong></td>
                     <td>{row.phone}</td>
-                    <td>{row.nextVisit || "Not provided"}</td>
                   </tr>
                 ))}
               </tbody>

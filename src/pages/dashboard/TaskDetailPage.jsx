@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   BellRing,
   Calendar,
+  CalendarClock,
   Check,
   ClipboardCheck,
   Clock,
@@ -15,21 +16,29 @@ import {
   Pill,
   Plus,
   ScanLine,
+  Send,
   X,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import ClinicShell from "../../components/ClinicShell.jsx";
+import RescheduleModal from "../../components/RescheduleModal.jsx";
+import TelegramJoinModal from "../../components/TelegramJoinModal.jsx";
 import { useAuth } from "../../context/AuthContext";
 import {
+  createAppointment,
   createFollowUp,
   createScan,
+  decideReschedule,
   getClinicDoctorId,
   getReportSignedUrl,
   loadPatientRecord,
+  rescheduleAppointment,
   subscribePatientUpdates,
+  updateAppointmentStatus,
   updateFollowUp,
   updateFollowUpStatus,
 } from "../../services/clinicService";
+import { getTelegramStatusInfo } from "../../services/telegramService";
 
 function initials(name = "") {
   return name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase() || "PT";
@@ -82,6 +91,17 @@ export default function TaskDetailPage() {
   const [record, setRecord] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [showTelegramModal, setShowTelegramModal] = useState(false);
+
+  // Appointment scheduling & rescheduling state
+  const [showAddAppointment, setShowAddAppointment] = useState(false);
+  const [newAppointmentTime, setNewAppointmentTime] = useState("");
+  const [newAppointmentNotes, setNewAppointmentNotes] = useState("");
+  const [addAppointmentBusy, setAddAppointmentBusy] = useState(false);
+  const [appointmentBusyId, setAppointmentBusyId] = useState("");
+  const [reviewingReschedule, setReviewingReschedule] = useState(null);
+  const [rescheduleAppointmentTarget, setRescheduleAppointmentTarget] = useState(null);
+  const [rescheduleBusy, setRescheduleBusy] = useState(false);
 
   // Add follow-up state
   const [showAddFollowUp, setShowAddFollowUp] = useState(false);
@@ -133,6 +153,16 @@ export default function TaskDetailPage() {
     }
     return map;
   }, [record?.reminders]);
+
+  const appointmentById = useMemo(
+    () => new Map((record?.appointments || []).map((apt) => [apt.id, apt])),
+    [record?.appointments]
+  );
+
+  const pendingReschedules = useMemo(
+    () => (record?.rescheduleRequests || []).filter((req) => req.status === "pending"),
+    [record?.rescheduleRequests]
+  );
 
   async function handleAddFollowUp(event) {
     event.preventDefault();
@@ -210,6 +240,74 @@ export default function TaskDetailPage() {
     }
   }
 
+  async function handleAddAppointment(event) {
+    event.preventDefault();
+    if (!newAppointmentTime) {
+      toast.error("Select a date and time for the appointment.");
+      return;
+    }
+    setAddAppointmentBusy(true);
+    try {
+      await createAppointment({
+        doctorId,
+        doctorName: profile?.full_name || "Doctor",
+        patientId: id,
+        scheduledAt: new Date(newAppointmentTime).toISOString(),
+        notes: newAppointmentNotes.trim(),
+      });
+      toast.success("Appointment scheduled");
+      setNewAppointmentTime("");
+      setNewAppointmentNotes("");
+      setShowAddAppointment(false);
+      await fetchRecord({ silent: true });
+    } catch (err) {
+      toast.error(err.message || "Unable to schedule appointment.");
+    } finally {
+      setAddAppointmentBusy(false);
+    }
+  }
+
+  async function handleDecideReschedule(requestId, approve, newTime = null) {
+    setRescheduleBusy(true);
+    try {
+      await decideReschedule(requestId, approve, newTime);
+      toast.success(approve ? "Reschedule approved and appointment updated" : "Reschedule rejected");
+      setReviewingReschedule(null);
+      await fetchRecord({ silent: true });
+    } catch (err) {
+      toast.error(err.message || "Unable to decide reschedule request.");
+    } finally {
+      setRescheduleBusy(false);
+    }
+  }
+
+  async function handleSaveAppointmentReschedule(appointmentId, scheduledAt, notes) {
+    setRescheduleBusy(true);
+    try {
+      await rescheduleAppointment({ appointmentId, scheduledAt, notes });
+      toast.success("Appointment rescheduled");
+      setRescheduleAppointmentTarget(null);
+      await fetchRecord({ silent: true });
+    } catch (err) {
+      toast.error(err.message || "Unable to reschedule appointment.");
+    } finally {
+      setRescheduleBusy(false);
+    }
+  }
+
+  async function handleCancelAppointment(appointmentId) {
+    setAppointmentBusyId(appointmentId);
+    try {
+      await updateAppointmentStatus(appointmentId, "cancelled");
+      toast.success("Appointment cancelled");
+      await fetchRecord({ silent: true });
+    } catch (err) {
+      toast.error(err.message || "Unable to cancel appointment.");
+    } finally {
+      setAppointmentBusyId("");
+    }
+  }
+
   async function handleScan(event) {
     event.preventDefault();
     if (!scanName.trim() || !scanReason.trim() || !scanExplanation.trim()) {
@@ -242,6 +340,7 @@ export default function TaskDetailPage() {
   const patientName = record?.patient?.full_name || "Patient record";
   const consentStatus = record?.patient?.consent_status || "pending";
   const hasConsent = consentStatus === "granted";
+  const tgStatus = getTelegramStatusInfo(record?.patient);
 
   return (
     <ClinicShell
@@ -296,6 +395,14 @@ export default function TaskDetailPage() {
             <div className="page-heading-actions">
               <button
                 type="button"
+                className="btn btn-tint btn-sm"
+                onClick={() => setShowTelegramModal(true)}
+              >
+                <Send size={15} />
+                <span>Telegram link</span>
+              </button>
+              <button
+                type="button"
                 className="btn btn-secondary btn-sm"
                 onClick={() => setShowAddFollowUp((open) => !open)}
               >
@@ -317,13 +424,13 @@ export default function TaskDetailPage() {
               <div>
                 <strong>
                   {consentStatus === "opted_out"
-                    ? "Patient opted out of WhatsApp reminders"
-                    : "WhatsApp reminder consent is not granted"}
+                    ? "Patient opted out of Telegram reminders"
+                    : "Telegram reminder consent is not granted"}
                 </strong>
                 <p>
                   {consentStatus === "opted_out"
-                    ? "Consent status is opted_out. You can still add and track follow-ups here, but no automated WhatsApp reminder will be created."
-                    : `Consent status is "${consentStatus}". No WhatsApp reminder will be created for follow-ups until consent_status is granted.`}
+                    ? "Consent status is opted_out. You can still add and track follow-ups here, but no automated Telegram reminder will be created."
+                    : `Consent status is "${consentStatus}". No Telegram reminder will be created for follow-ups until consent_status is granted.`}
                 </p>
               </div>
             </div>
@@ -532,25 +639,160 @@ export default function TaskDetailPage() {
                 )}
               </section>
 
+              {pendingReschedules.length > 0 && (
+                <section className="td-section">
+                  <div className="td-section-head">
+                    <h2 className="td-section-title" style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                      <CalendarClock size={17} style={{ color: "var(--amber)" }} aria-hidden="true" />
+                      <span>Pending reschedule requests</span>
+                    </h2>
+                    <span className="badge badge-amber">{pendingReschedules.length}</span>
+                  </div>
+                  <div className="td-record-list">
+                    {pendingReschedules.map((request) => {
+                      const currentApt = appointmentById.get(request.appointment_id);
+                      return (
+                        <div className="fu-card" key={request.id}>
+                          <div className="fu-card-top">
+                            <div>
+                              <span className="fu-card-title">
+                                Requested: {request.preferred_slot_text
+                                  || (request.new_scheduled_at ? displayDate(request.new_scheduled_at, true) : "New appointment slot")}
+                              </span>
+                              <span className="fu-card-meta">
+                                {currentApt
+                                  ? `Current visit: ${displayDate(currentApt.scheduled_at, true)}`
+                                  : "Requested via Telegram"}
+                              </span>
+                            </div>
+                            <div className="fu-card-actions">
+                              {role === "doctor" ? (
+                                <>
+                                  <button
+                                    type="button"
+                                    className="btn btn-primary btn-xs"
+                                    disabled={rescheduleBusy}
+                                    onClick={() => setReviewingReschedule(request)}
+                                  >
+                                    Review & approve
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="btn btn-danger btn-xs"
+                                    disabled={rescheduleBusy}
+                                    onClick={() => handleDecideReschedule(request.id, false)}
+                                  >
+                                    Reject
+                                  </button>
+                                </>
+                              ) : (
+                                <span className="cell-muted">Doctor approval needed</span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
+              )}
+
               <section className="td-section">
                 <div className="td-section-head">
                   <h2 className="td-section-title" style={{ display: "flex", alignItems: "center", gap: 8 }}>
                     <Calendar size={17} style={{ color: "var(--purple)" }} aria-hidden="true" />
                     <span>Appointments</span>
+                    <span className="badge badge-purple">{record.appointments.length}</span>
                   </h2>
-                  <span className="badge badge-purple">{record.appointments.length}</span>
+                  {role === "doctor" && (
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-xs"
+                      onClick={() => setShowAddAppointment((open) => !open)}
+                    >
+                      <Plus size={13} />
+                      <span>{showAddAppointment ? "Close" : "Schedule visit"}</span>
+                    </button>
+                  )}
                 </div>
+
+                {showAddAppointment && role === "doctor" && (
+                  <form className="fu-inline-form" onSubmit={handleAddAppointment}>
+                    <div className="nfu-row">
+                      <div className="nfu-field">
+                        <label htmlFor="patient-apt-time">Date & time</label>
+                        <input
+                          id="patient-apt-time"
+                          type="datetime-local"
+                          value={newAppointmentTime}
+                          onChange={(event) => setNewAppointmentTime(event.target.value)}
+                          required
+                        />
+                      </div>
+                      <div className="nfu-field">
+                        <label htmlFor="patient-apt-notes">Notes <span className="np-optional">(optional)</span></label>
+                        <input
+                          id="patient-apt-notes"
+                          type="text"
+                          maxLength={120}
+                          placeholder="Reason for visit"
+                          value={newAppointmentNotes}
+                          onChange={(event) => setNewAppointmentNotes(event.target.value)}
+                        />
+                      </div>
+                    </div>
+                    <div className="nfu-actions">
+                      <button
+                        type="button"
+                        className="btn btn-secondary btn-sm"
+                        onClick={() => setShowAddAppointment(false)}
+                        disabled={addAppointmentBusy}
+                      >
+                        Cancel
+                      </button>
+                      <button type="submit" className="btn btn-primary btn-sm" disabled={addAppointmentBusy}>
+                        {addAppointmentBusy ? "Scheduling…" : "Save appointment"}
+                      </button>
+                    </div>
+                  </form>
+                )}
+
                 {record.appointments.length ? (
                   <div className="td-record-list">
-                    {record.appointments.map((item) => (
-                      <div className="td-record-item" key={item.id}>
-                        <div>
-                          <strong>{displayDate(item.scheduled_at, true)}</strong>
-                          <small>{item.notes || `With ${item.doctor_name}`}</small>
+                    {record.appointments.map((item) => {
+                      const canManage = role === "doctor" && item.status !== "cancelled" && item.status !== "completed";
+                      return (
+                        <div className="td-record-item" key={item.id}>
+                          <div>
+                            <strong>{displayDate(item.scheduled_at, true)}</strong>
+                            <small>{item.notes || `With ${item.doctor_name}`}</small>
+                          </div>
+                          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
+                            <span className={`badge badge-dot ${statusBadge(item.status)}`}>{item.status}</span>
+                            {canManage && (
+                              <>
+                                <button
+                                  type="button"
+                                  className="btn btn-secondary btn-xs"
+                                  disabled={appointmentBusyId === item.id}
+                                  onClick={() => setRescheduleAppointmentTarget(item)}
+                                >
+                                  Reschedule
+                                </button>
+                                <button
+                                  type="button"
+                                  className="btn btn-danger btn-xs"
+                                  disabled={appointmentBusyId === item.id}
+                                  onClick={() => handleCancelAppointment(item.id)}
+                                >
+                                  Cancel
+                                </button>
+                              </>
+                            )}
+                          </div>
                         </div>
-                        <span className={`badge badge-dot ${statusBadge(item.status)}`}>{item.status}</span>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 ) : (
                   <p className="cell-muted" style={{ margin: 0 }}>No appointments recorded yet.</p>
@@ -655,7 +897,7 @@ export default function TaskDetailPage() {
                   <strong>{record.patient.full_name}</strong>
                 </div>
                 <div className="td-detail-row">
-                  <span>WhatsApp number</span>
+                  <span>Phone number</span>
                   <strong>{record.patient.phone_number || "Not set"}</strong>
                 </div>
                 <div className="td-detail-row">
@@ -667,9 +909,24 @@ export default function TaskDetailPage() {
                   <strong>{record.patient.med_miss_threshold ?? 3} doses</strong>
                 </div>
                 <div className="td-detail-row">
-                  <span>WhatsApp verified</span>
-                  <strong>{record.patient.whatsapp_verified ? "Verified" : "Pending"}</strong>
+                  <span>Telegram status</span>
+                  <span className={`badge badge-dot ${tgStatus.badgeClass}`}>{tgStatus.label}</span>
                 </div>
+                {record.patient.telegram_username && (
+                  <div className="td-detail-row">
+                    <span>Telegram user</span>
+                    <strong>@{record.patient.telegram_username.replace(/^@/, "")}</strong>
+                  </div>
+                )}
+                <button
+                  type="button"
+                  className="btn btn-tint full-width"
+                  style={{ marginTop: 12 }}
+                  onClick={() => setShowTelegramModal(true)}
+                >
+                  <Send size={15} />
+                  <span>Telegram link</span>
+                </button>
               </section>
 
               {role === "doctor" && (
@@ -726,6 +983,34 @@ export default function TaskDetailPage() {
           </div>
         </>
       )}
+
+      <TelegramJoinModal
+        patient={showTelegramModal ? record?.patient : null}
+        onClose={() => setShowTelegramModal(false)}
+        onPatientUpdated={(updated) => {
+          setRecord((prev) => (prev ? { ...prev, patient: { ...prev.patient, ...updated } } : prev));
+        }}
+      />
+
+      <RescheduleModal
+        mode="request"
+        request={reviewingReschedule}
+        appointment={reviewingReschedule ? appointmentById.get(reviewingReschedule.appointment_id) : null}
+        patientName={patientName}
+        onClose={() => setReviewingReschedule(null)}
+        onApproveRequest={(requestId, iso) => handleDecideReschedule(requestId, true, iso)}
+        onRejectRequest={(requestId) => handleDecideReschedule(requestId, false)}
+        submitting={rescheduleBusy}
+      />
+
+      <RescheduleModal
+        mode="appointment"
+        appointment={rescheduleAppointmentTarget}
+        patientName={patientName}
+        onClose={() => setRescheduleAppointmentTarget(null)}
+        onSaveAppointment={handleSaveAppointmentReschedule}
+        submitting={rescheduleBusy}
+      />
     </ClinicShell>
   );
 }

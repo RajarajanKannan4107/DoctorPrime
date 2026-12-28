@@ -6,12 +6,15 @@ import {
   FileSpreadsheet,
   Phone,
   Search,
+  Send,
   UserPlus,
   Users,
 } from "lucide-react";
 import ClinicShell from "../../components/ClinicShell.jsx";
+import TelegramJoinModal from "../../components/TelegramJoinModal.jsx";
 import { useAuth } from "../../context/AuthContext";
 import { getPatientDoctorId, listPatients } from "../../services/patientService";
+import { getTelegramStatusInfo } from "../../services/telegramService";
 
 function initials(name = "") {
   return name
@@ -37,6 +40,7 @@ export default function PatientListPage() {
   const [consentFilter, setConsentFilter] = useState("all");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [telegramPatient, setTelegramPatient] = useState(null);
 
   useEffect(() => {
     if (!doctorId) {
@@ -173,6 +177,7 @@ export default function PatientListPage() {
                     : status === "opted_out"
                       ? "Opted out"
                       : "Consent pending";
+                  const tgStatus = getTelegramStatusInfo(patient);
                   return (
                     <article
                       className="patient-card"
@@ -189,9 +194,14 @@ export default function PatientListPage() {
                     >
                       <div className="patient-card-top">
                         <span className="patient-avatar">{initials(patient.full_name)}</span>
-                        <span className={`badge badge-dot ${badgeClass}`}>
-                          {label}
-                        </span>
+                        <div className="patient-badges-stack">
+                          <span className={`badge badge-dot ${tgStatus.badgeClass}`}>
+                            Telegram: {tgStatus.label}
+                          </span>
+                          <span className={`badge badge-dot ${badgeClass}`}>
+                            {label}
+                          </span>
+                        </div>
                       </div>
 
                       <h2>{patient.full_name}</h2>
@@ -201,7 +211,17 @@ export default function PatientListPage() {
                       </small>
 
                       <div className="patients-card-footer">
-                        <span>Added {displayDate(patient.created_at)}</span>
+                        <button
+                          type="button"
+                          className="btn btn-tint btn-xs"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            setTelegramPatient(patient);
+                          }}
+                        >
+                          <Send size={12} aria-hidden="true" />
+                          <span>Telegram link</span>
+                        </button>
                         <span className="patients-card-link">
                           <span>View record</span>
                           <ArrowRight size={13} aria-hidden="true" />
@@ -228,6 +248,15 @@ export default function PatientListPage() {
           </>
         )}
       </div>
+
+      <TelegramJoinModal
+        patient={telegramPatient}
+        onClose={() => setTelegramPatient(null)}
+        onPatientUpdated={(updated) => {
+          setPatients((prev) => prev.map((p) => (p.id === updated.id ? { ...p, ...updated } : p)));
+          setTelegramPatient((prev) => (prev && prev.id === updated.id ? { ...prev, ...updated } : prev));
+        }}
+      />
     </ClinicShell>
   );
 }

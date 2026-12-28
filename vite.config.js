@@ -13,7 +13,6 @@ export default defineConfig({
       ignored: [
         "**/.sessions/**",
         "**/.media/**",
-        "**/waha*/**",
         "**/n8n*/**",
       ],
     },

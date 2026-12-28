@@ -1,5 +1,21 @@
 import { requireSupabase } from "../lib/supabase";
 
+const PATIENT_SELECT = [
+  "id",
+  "full_name",
+  "phone_number",
+  "consent_status",
+  "med_miss_threshold",
+  "join_token",
+  "join_token_expires_at",
+  "telegram_chat_id",
+  "telegram_username",
+  "telegram_status",
+  "telegram_joined_at",
+  "telegram_stopped_at",
+  "created_at",
+].join(", ");
+
 export function getPatientDoctorId(authProfile, role) {
   return role === "staff" ? authProfile?.doctor_id : authProfile?.id;
 }
@@ -8,7 +24,7 @@ export async function listPatients(doctorId) {
   const supabase = requireSupabase();
   const { data, error } = await supabase
     .from("patients")
-    .select("id, full_name, phone_number, consent_status, med_miss_threshold, created_at")
+    .select(PATIENT_SELECT)
     .eq("doctor_id", doctorId)
     .order("created_at", { ascending: false });
 
@@ -26,7 +42,7 @@ export async function createPatient({ doctorId, fullName, phoneNumber, consentSt
       phone_number: phoneNumber,
       consent_status: consentStatus,
     })
-    .select("id, full_name, phone_number, consent_status, med_miss_threshold, created_at")
+    .select(PATIENT_SELECT)
     .single();
 
   if (error) throw error;

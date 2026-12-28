@@ -36,7 +36,7 @@ export function AuthProvider({ children }) {
 
     const { data: doctor, error: doctorError } = await supabase
       .from("doctors")
-      .select("id, full_name, clinic_name, waha_session, whatsapp_number, breakfast_time, lunch_time, dinner_time")
+      .select("id, full_name, clinic_name, breakfast_time, lunch_time, dinner_time")
       .eq("id", userId)
       .maybeSingle();
 
@@ -142,7 +142,7 @@ export function AuthProvider({ children }) {
         full_name: fullName,
         clinic_name: clinicName,
       })
-      .select("id, full_name, clinic_name, waha_session, whatsapp_number, breakfast_time, lunch_time, dinner_time")
+      .select("id, full_name, clinic_name, breakfast_time, lunch_time, dinner_time")
       .single();
 
     if (error) throw error;
@@ -158,7 +158,7 @@ export function AuthProvider({ children }) {
         .from("doctors")
         .update(updates)
         .eq("id", session.user.id)
-        .select("id, full_name, clinic_name, waha_session, whatsapp_number, breakfast_time, lunch_time, dinner_time")
+        .select("id, full_name, clinic_name, breakfast_time, lunch_time, dinner_time")
         .single();
       if (error) throw error;
       setProfile(data);
