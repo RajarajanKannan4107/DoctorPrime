@@ -279,13 +279,13 @@ export default function DoctorDashboard() {
       if (approve) {
         toast.success(
           outcome?.telegramConnected
-            ? "Reschedule confirmed — Telegram message queued"
+            ? "Reschedule confirmed. Telegram message queued."
             : "Reschedule confirmed and response saved"
         );
       } else {
         toast.success(
           outcome?.telegramConnected
-            ? "Reschedule declined — Telegram message queued"
+            ? "Reschedule declined. Telegram message queued."
             : "Reschedule declined and response saved"
         );
       }
@@ -353,7 +353,7 @@ export default function DoctorDashboard() {
         phoneNumber: normalizedPhone,
         consentStatus: quickPatientConsent ? "granted" : "pending",
       });
-      toast.success("Patient added — share Telegram QR");
+      toast.success("Patient added. Share Telegram QR to connect.");
       setQuickPatientName("");
       setQuickPatientPhone("");
       setQuickPatientConsent(false);
@@ -619,7 +619,7 @@ export default function DoctorDashboard() {
                         <span className="badge badge-amber">{pendingReschedules.length}</span>
                       </div>
                       <p className="card-description">
-                        Confirm a new slot or decline — DoctorPrime will queue a Telegram message to the patient.
+                        Confirm a new slot or decline; DoctorPrime will queue a Telegram message to the patient.
                       </p>
                     </div>
                     <Link className="btn btn-tint btn-sm" to="/dashboard?view=reschedules">
@@ -1072,7 +1072,7 @@ export default function DoctorDashboard() {
                   <p className="eyebrow">APPOINTMENT COORDINATION</p>
                   <h1>Reschedule requests</h1>
                   <p className="page-subtitle">
-                    Review patient requests from Telegram — confirm a new slot or decline and send a message back.
+                    Review patient requests from Telegram: confirm a new slot or decline and send a message back.
                   </p>
                 </div>
                 <div className="page-heading-actions">
@@ -1237,7 +1237,7 @@ export default function DoctorDashboard() {
                               </td>
                               <td>{request.preferred_slot_text || "Reschedule request"}</td>
                               <td className="cell-muted">
-                                {isConfirmed && request.new_scheduled_at ? displayDate(request.new_scheduled_at, true) : "—"}
+                                {isConfirmed && request.new_scheduled_at ? displayDate(request.new_scheduled_at, true) : "-"}
                               </td>
                               <td>
                                 <span className={`badge badge-dot ${isConfirmed ? "badge-emerald" : "badge-rose"}`}>
@@ -1681,10 +1681,10 @@ export default function DoctorDashboard() {
                               </td>
                               <td>{reminder.retry_count ?? 0}</td>
                               <td className="cell-muted">
-                                {reminder.nudge_sent_at ? displayDate(reminder.nudge_sent_at) : "—"}
+                                {reminder.nudge_sent_at ? displayDate(reminder.nudge_sent_at) : "-"}
                               </td>
                               <td className="cell-muted">
-                                {reminder.sent_at ? displayDate(reminder.sent_at, true) : "—"}
+                                {reminder.sent_at ? displayDate(reminder.sent_at, true) : "-"}
                               </td>
                             </tr>
                           );

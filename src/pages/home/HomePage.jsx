@@ -1,29 +1,9 @@
 import React from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, BellRing, ExternalLink, QrCode, Send, Terminal, UserPlus } from "lucide-react";
+import { ArrowRight, ExternalLink, Send, Terminal } from "lucide-react";
 import brandMarkUrl from "../../assets/doctorprime-mark.png";
+import LiveWorkflowStage from "../../components/LiveWorkflowStage.jsx";
 import { getBotUsername } from "../../services/telegramService";
-
-const STEPS = [
-  {
-    number: "01",
-    icon: UserPlus,
-    title: "Add patient",
-    description: "Record the patient's name, mobile number, and reminder consent in one quick form.",
-  },
-  {
-    number: "02",
-    icon: QrCode,
-    title: "Scan QR",
-    description: "Open their Telegram link popup. The patient scans the QR code or opens the link and taps Start.",
-  },
-  {
-    number: "03",
-    icon: BellRing,
-    title: "Get reminders",
-    description: "Follow-up and medication reminders go to Telegram, while your clinic tracks live join and reply status.",
-  },
-];
 
 export default function HomePage() {
   const botUsername = getBotUsername() || "doctorprime4107bot";
@@ -45,7 +25,7 @@ export default function HomePage() {
       <header className="dp-home-header">
         <div className="dp-home-container dp-home-nav-inner">
           <Link className="dp-home-brand" to="/" aria-label="DoctorPrime home">
-            <img className="dp-home-brand-mark" src={brandMarkUrl} alt="" />
+            <img className="dp-home-brand-mark" src={brandMarkUrl} alt="" width={36} height={36} />
             <span className="dp-home-brand-text">
               <strong>DoctorPrime</strong>
               <small>Clinic Follow-ups</small>
@@ -69,15 +49,11 @@ export default function HomePage() {
         <section className="dp-home-hero">
           <div className="dp-home-container dp-home-hero-grid">
             <div className="dp-home-hero-copy">
-              <span className="dp-home-pill">
-                <Send size={13} aria-hidden="true" />
-                <span>Clinic follow-ups on Telegram · @{botUsername}</span>
-              </span>
               <h1>Keep every patient follow-up moving.</h1>
               <p className="dp-home-lede">
                 DoctorPrime gives small clinics one workspace to schedule follow-up visits, manage
-                medication reminders, and connect patients to Telegram — without spreadsheets or
-                manual chasing.
+                medication reminders via <code>@{botUsername}</code> on Telegram, and generate
+                clinical PDF reports without spreadsheets or manual chasing.
               </p>
               <div className="dp-home-cta-group">
                 <Link className="dp-home-btn dp-home-btn-primary" to="/clinic-demo">
@@ -85,7 +61,7 @@ export default function HomePage() {
                   <ArrowRight size={16} aria-hidden="true" />
                 </Link>
                 <p className="dp-home-cta-note">
-                  Self-guided clinic sandbox — add a test patient and scan a real{" "}
+                  Self-guided clinic sandbox: add a test patient and scan a real{" "}
                   <code>@{botUsername}</code> QR code.{" "}
                   <Link to="/login">Already have a clinic account? Sign in</Link>
                 </p>
@@ -95,7 +71,7 @@ export default function HomePage() {
             <aside className="dp-home-preview" aria-label="How patient onboarding looks">
               <div className="dp-home-preview-head">
                 <div className="dp-home-preview-brand">
-                  <img src={brandMarkUrl} alt="" />
+                  <img src={brandMarkUrl} alt="" width={38} height={38} fetchPriority="high" />
                   <div>
                     <span className="dp-home-preview-eyebrow">PATIENT ONBOARDING</span>
                     <h2>From visit desk to Telegram in under a minute</h2>
@@ -131,33 +107,7 @@ export default function HomePage() {
           </div>
         </section>
 
-        <section className="dp-home-steps-section" id="how-it-works">
-          <div className="dp-home-container">
-            <div className="dp-home-section-head">
-              <span className="dp-home-eyebrow">HOW IT WORKS</span>
-              <h2>Three steps from clinic desk to patient reminder</h2>
-              <p>Built so any doctor or front-desk staff member can onboard patients without technical help.</p>
-            </div>
-
-            <div className="dp-home-steps-grid">
-              {STEPS.map((step) => {
-                const Icon = step.icon;
-                return (
-                  <article className="dp-home-step-card" key={step.number}>
-                    <div className="dp-home-step-top">
-                      <span className="dp-home-step-icon" aria-hidden="true">
-                        <Icon size={18} />
-                      </span>
-                      <span className="dp-home-step-num">STEP {step.number}</span>
-                    </div>
-                    <h3>{step.title}</h3>
-                    <p>{step.description}</p>
-                  </article>
-                );
-              })}
-            </div>
-          </div>
-        </section>
+        <LiveWorkflowStage />
 
         <section className="dp-home-bot-section" id="bot-commands">
           <div className="dp-home-container">
@@ -168,7 +118,7 @@ export default function HomePage() {
                   <h2>Connect using @{botUsername}</h2>
                   <p>
                     Patients open <strong>@{botUsername}</strong> by scanning their clinic QR code.
-                    No manual typing is needed to link — the token is embedded in the link.
+                    No manual typing is needed to link, since the token is embedded in the link.
                   </p>
                 </div>
                 <a
@@ -202,7 +152,7 @@ export default function HomePage() {
       <footer className="dp-home-footer">
         <div className="dp-home-container dp-home-footer-inner">
           <div className="dp-home-footer-brand">
-            <img src={brandMarkUrl} alt="" />
+            <img src={brandMarkUrl} alt="" width={32} height={32} />
             <div>
               <strong>DoctorPrime</strong>
               <p>

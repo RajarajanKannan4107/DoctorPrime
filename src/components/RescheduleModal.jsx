@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { CalendarClock, Check, Send, X } from "lucide-react";
 import { getTelegramStatusInfo } from "../services/telegramService";
 
@@ -23,7 +23,7 @@ function formatDateTime(value) {
 }
 
 const DECLINE_CHIPS = [
-  "Requested slot is unavailable — please suggest another time or call the clinic.",
+  "Requested slot is unavailable; please suggest another time or call the clinic.",
   "Doctor is not available at that time. Your original appointment stays scheduled.",
   "Please call the clinic reception desk so we can arrange a suitable alternative slot.",
 ];
@@ -67,12 +67,14 @@ export default function RescheduleModal({
   const [messageTouched, setMessageTouched] = useState(false);
   const [notifyPatient, setNotifyPatient] = useState(true);
   const [error, setError] = useState("");
+  const previousFocusRef = useRef(null);
 
   const resolvedName = patient?.full_name || patientName || "Patient";
   const tgStatus = patient ? getTelegramStatusInfo(patient) : null;
 
   useEffect(() => {
     if (!isOpen) return undefined;
+    previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const initialAction = mode === "decline" ? "decline" : "confirm";
     const seedTime = mode === "appointment"
       ? (appointment?.scheduled_at || "")
@@ -101,7 +103,12 @@ export default function RescheduleModal({
       if (event.key === "Escape" && !submitting) onClose();
     }
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      if (previousFocusRef.current && typeof previousFocusRef.current.focus === "function") {
+        previousFocusRef.current.focus();
+      }
+    };
   }, [isOpen, mode, request, appointment, resolvedName, submitting, onClose]);
 
   if (!isOpen) return null;

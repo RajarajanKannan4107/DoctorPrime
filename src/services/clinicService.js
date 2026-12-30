@@ -323,7 +323,11 @@ export async function decideReschedule(requestOrId, approve, newTime = null, opt
             updated_at: new Date().toISOString(),
           })
           .eq("id", appointmentId);
-        await supabase.rpc("sync_appointment_reminder", { p_id: appointmentId }).catch(() => {});
+        try {
+          await supabase.rpc("sync_appointment_reminder", { p_id: appointmentId });
+        } catch {
+          // Non-fatal if reminder sync RPC is unavailable
+        }
       }
     }
 
@@ -368,11 +372,14 @@ export async function decideReschedule(requestOrId, approve, newTime = null, opt
       await rescheduleAppointment({ appointmentId, scheduledAt: newTime });
     }
     const remId = request.reminder_id || String(requestId).replace(/^reminder:/, "");
-    await supabase
-      .from("reminders")
-      .update({ reply_status: approve ? "reschedule_confirmed" : "reschedule_declined" })
-      .eq("id", remId)
-      .catch(() => {});
+    try {
+      await supabase
+        .from("reminders")
+        .update({ reply_status: approve ? "reschedule_confirmed" : "reschedule_declined" })
+        .eq("id", remId);
+    } catch {
+      // Non-fatal if reminder update is restricted
+    }
   }
 
   const formattedNewTime = newTime ? formatDisplayDateTime(newTime) : "";
@@ -451,19 +458,27 @@ export async function rescheduleAppointment({
     .single();
   if (error) throw error;
 
-  await supabase.rpc("sync_appointment_reminder", { p_id: appointmentId }).catch(() => {});
+  try {
+    await supabase.rpc("sync_appointment_reminder", { p_id: appointmentId });
+  } catch {
+    // Non-fatal if reminder sync RPC is unavailable
+  }
 
   if (notifyPatient && (patientId || data?.patient_id)) {
     const text = (messageText || "").trim()
       || `Your appointment has been rescheduled to ${formatDisplayDateTime(scheduledAt)}.`;
-    await queuePatientTelegramMessage({
-      doctorId: doctorId || data?.doctor_id || null,
-      patientId: patientId || data?.patient_id,
-      appointmentId,
-      reminderType: "reschedule_confirmed",
-      messageText: text,
-      idempotencyKey: `apt-reschedule-${appointmentId}-${Date.now()}`,
-    }).catch(() => {});
+    try {
+      await queuePatientTelegramMessage({
+        doctorId: doctorId || data?.doctor_id || null,
+        patientId: patientId || data?.patient_id,
+        appointmentId,
+        reminderType: "reschedule_confirmed",
+        messageText: text,
+        idempotencyKey: `apt-reschedule-${appointmentId}-${Date.now()}`,
+      });
+    } catch {
+      // Non-fatal if queueing notification is restricted
+    }
   }
 
   return data;
@@ -502,7 +517,11 @@ export async function uploadReport({ doctorId, patientId, file, title, reportDat
     .select("*")
     .single();
   if (error) {
-    await supabase.storage.from("reports").remove([storagePath]).catch(() => {});
+    try {
+      await supabase.storage.from("reports").remove([storagePath]);
+    } catch {
+      // Ignore cleanup errors
+    }
     throw error;
   }
   return data;
@@ -540,7 +559,11 @@ export async function saveEditorReport({
 
     if (!updateErr && updated) {
       if (oldStoragePath && oldStoragePath !== storagePath) {
-        await supabase.storage.from("reports").remove([oldStoragePath]).catch(() => {});
+        try {
+          await supabase.storage.from("reports").remove([oldStoragePath]);
+        } catch {
+          // Ignore cleanup errors
+        }
       }
       return updated;
     }
@@ -558,7 +581,11 @@ export async function saveEditorReport({
     .select("*")
     .single();
   if (error) {
-    await supabase.storage.from("reports").remove([storagePath]).catch(() => {});
+    try {
+      await supabase.storage.from("reports").remove([storagePath]);
+    } catch {
+      // Ignore cleanup errors
+    }
     throw error;
   }
   return data;

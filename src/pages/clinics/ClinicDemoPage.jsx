@@ -26,7 +26,7 @@ import {
 import { getBotUsername, getTelegramStatusInfo } from "../../services/telegramService";
 
 function formatDateTime(value) {
-  if (!value) return "—";
+  if (!value) return "Not recorded";
   return new Intl.DateTimeFormat("en-IN", {
     day: "numeric",
     month: "short",
@@ -130,7 +130,7 @@ export default function ClinicDemoPage() {
       setFullName("");
       setPhoneNumber("");
       setCareNote("");
-      toast.success("Test patient added — scan the Telegram QR to connect");
+      toast.success("Test patient added. Scan the Telegram QR to connect.");
       setTelegramPatientId(created.id);
     } catch (err) {
       setFormError(err.message || "Unable to save test patient.");
@@ -158,7 +158,7 @@ export default function ClinicDemoPage() {
       <header className="dp-home-header">
         <div className="dp-home-container dp-home-nav-inner">
           <Link className="dp-home-brand" to="/" aria-label="DoctorPrime home">
-            <img className="dp-home-brand-mark" src={brandMarkUrl} alt="" />
+            <img className="dp-home-brand-mark" src={brandMarkUrl} alt="" width={36} height={36} />
             <span className="dp-home-brand-text">
               <strong>DoctorPrime</strong>
               <small>Clinic Follow-ups</small>
@@ -184,7 +184,7 @@ export default function ClinicDemoPage() {
               <p>
                 Follow the three steps below to see how your clinic connects patients without needing
                 anyone else to run it. Every patient you add here stays isolated to your private
-                browser session — other visitors cannot see your names, numbers, or messages.
+                browser session, so other visitors cannot see your names, numbers, or messages.
               </p>
             </div>
             <div className="clinic-demo-steps-mini">

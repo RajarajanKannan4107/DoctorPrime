@@ -1,8 +1,8 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { CheckCircle2, X } from "lucide-react";
 
 const QUICK_NOTES = [
-  "Called patient — visit confirmed",
+  "Called patient: visit confirmed",
   "Rescheduled appointment via phone",
   "Patient confirmed medication taken",
   "Unable to reach after follow-up call",
@@ -11,16 +11,23 @@ const QUICK_NOTES = [
 export default function ResolveTaskModal({ task, patientName, onClose, onConfirm, submitting }) {
   const [notes, setNotes] = useState("");
   const [error, setError] = useState("");
+  const previousFocusRef = useRef(null);
 
   useEffect(() => {
     if (!task) return undefined;
+    previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setNotes("");
     setError("");
     function onKeyDown(event) {
       if (event.key === "Escape" && !submitting) onClose();
     }
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      if (previousFocusRef.current && typeof previousFocusRef.current.focus === "function") {
+        previousFocusRef.current.focus();
+      }
+    };
   }, [task, submitting, onClose]);
 
   if (!task) return null;
