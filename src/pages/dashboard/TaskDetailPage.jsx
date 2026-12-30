@@ -29,6 +29,7 @@ import {
   createFollowUp,
   createScan,
   decideReschedule,
+  extractRescheduleItems,
   getClinicDoctorId,
   getReportSignedUrl,
   loadPatientRecord,
@@ -46,12 +47,14 @@ function initials(name = "") {
 
 function displayDate(value, withTime = false) {
   if (!value) return "Not recorded";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "Not recorded";
   return new Intl.DateTimeFormat("en-IN", {
     day: "numeric",
     month: "short",
     year: "numeric",
     ...(withTime ? { hour: "2-digit", minute: "2-digit" } : {}),
-  }).format(new Date(value));
+  }).format(d);
 }
 
 function todayIsoDate() {
@@ -100,6 +103,7 @@ export default function TaskDetailPage() {
   const [addAppointmentBusy, setAddAppointmentBusy] = useState(false);
   const [appointmentBusyId, setAppointmentBusyId] = useState("");
   const [reviewingReschedule, setReviewingReschedule] = useState(null);
+  const [rescheduleModalMode, setRescheduleModalMode] = useState("request");
   const [rescheduleAppointmentTarget, setRescheduleAppointmentTarget] = useState(null);
   const [rescheduleBusy, setRescheduleBusy] = useState(false);
 
@@ -141,7 +145,17 @@ export default function TaskDetailPage() {
 
   useEffect(() => {
     if (!doctorId || !id) return undefined;
-    return subscribePatientUpdates(id, () => fetchRecord({ silent: true }));
+    const unsubscribe = subscribePatientUpdates(id, () => fetchRecord({ silent: true }));
+    const onFocus = () => fetchRecord({ silent: true });
+    window.addEventListener("focus", onFocus);
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === "visible") fetchRecord({ silent: true });
+    }, 15000);
+    return () => {
+      unsubscribe();
+      window.removeEventListener("focus", onFocus);
+      window.clearInterval(interval);
+    };
   }, [doctorId, id, fetchRecord]);
 
   const reminderByFollowUpId = useMemo(() => {
@@ -159,10 +173,18 @@ export default function TaskDetailPage() {
     [record?.appointments]
   );
 
-  const pendingReschedules = useMemo(
-    () => (record?.rescheduleRequests || []).filter((req) => req.status === "pending"),
-    [record?.rescheduleRequests]
+  const rescheduleItems = useMemo(
+    () => extractRescheduleItems({
+      reschedules: record?.rescheduleRequests || [],
+      tasks: record?.tasks || [],
+      reminders: record?.reminders || [],
+      appointments: record?.appointments || [],
+      patients: record?.patient ? [record.patient] : [],
+    }),
+    [record]
   );
+  const pendingReschedules = rescheduleItems.pending;
+  const rescheduleHistory = rescheduleItems.history;
 
   async function handleAddFollowUp(event) {
     event.preventDefault();
@@ -267,11 +289,30 @@ export default function TaskDetailPage() {
     }
   }
 
-  async function handleDecideReschedule(requestId, approve, newTime = null) {
+  async function handleDecideReschedule(requestOrId, approve, newTime = null, messageText = "") {
+    const requestObj = typeof requestOrId === "object" ? requestOrId : reviewingReschedule;
+    const appointment = requestObj?.appointment_id ? appointmentById.get(requestObj.appointment_id) : null;
     setRescheduleBusy(true);
     try {
-      await decideReschedule(requestId, approve, newTime);
-      toast.success(approve ? "Reschedule approved and appointment updated" : "Reschedule rejected");
+      const outcome = await decideReschedule(requestObj || requestOrId, approve, newTime, {
+        doctorId,
+        patient: record?.patient || null,
+        appointment,
+        messageText,
+      });
+      if (approve) {
+        toast.success(
+          outcome?.telegramConnected
+            ? "Reschedule confirmed — Telegram message queued"
+            : "Reschedule confirmed and response saved"
+        );
+      } else {
+        toast.success(
+          outcome?.telegramConnected
+            ? "Reschedule declined — Telegram message queued"
+            : "Reschedule declined and response saved"
+        );
+      }
       setReviewingReschedule(null);
       await fetchRecord({ silent: true });
     } catch (err) {
@@ -281,11 +322,23 @@ export default function TaskDetailPage() {
     }
   }
 
-  async function handleSaveAppointmentReschedule(appointmentId, scheduledAt, notes) {
+  async function handleSaveAppointmentReschedule(appointmentId, scheduledAt, notes, notifyOptions = {}) {
     setRescheduleBusy(true);
     try {
-      await rescheduleAppointment({ appointmentId, scheduledAt, notes });
-      toast.success("Appointment rescheduled");
+      await rescheduleAppointment({
+        appointmentId,
+        scheduledAt,
+        notes,
+        notifyPatient: Boolean(notifyOptions.notifyPatient),
+        doctorId,
+        patientId: id,
+        messageText: notifyOptions.messageText || "",
+      });
+      toast.success(
+        notifyOptions.notifyPatient
+          ? "Appointment rescheduled & Telegram notice queued"
+          : "Appointment rescheduled"
+      );
       setRescheduleAppointmentTarget(null);
       await fetchRecord({ silent: true });
     } catch (err) {
@@ -378,6 +431,9 @@ export default function TaskDetailPage() {
               <div className="td-hero-meta">
                 <div className="td-hero-title">
                   <h1>{record.patient.full_name}</h1>
+                  <span className={`badge badge-dot ${tgStatus.badgeClass}`}>
+                    Telegram: {tgStatus.label}
+                  </span>
                   <span className={`badge badge-dot ${consentBadgeClass(consentStatus)}`}>
                     {consentLabel(consentStatus)}
                   </span>
@@ -639,14 +695,16 @@ export default function TaskDetailPage() {
                 )}
               </section>
 
-              {pendingReschedules.length > 0 && (
+              {(pendingReschedules.length > 0 || rescheduleHistory.length > 0) && (
                 <section className="td-section">
                   <div className="td-section-head">
                     <h2 className="td-section-title" style={{ display: "flex", alignItems: "center", gap: 8 }}>
                       <CalendarClock size={17} style={{ color: "var(--amber)" }} aria-hidden="true" />
-                      <span>Pending reschedule requests</span>
+                      <span>Reschedule requests</span>
                     </h2>
-                    <span className="badge badge-amber">{pendingReschedules.length}</span>
+                    <span className={`badge ${pendingReschedules.length > 0 ? "badge-amber" : "badge-neutral"}`}>
+                      {pendingReschedules.length} pending
+                    </span>
                   </div>
                   <div className="td-record-list">
                     {pendingReschedules.map((request) => {
@@ -672,17 +730,23 @@ export default function TaskDetailPage() {
                                     type="button"
                                     className="btn btn-primary btn-xs"
                                     disabled={rescheduleBusy}
-                                    onClick={() => setReviewingReschedule(request)}
+                                    onClick={() => {
+                                      setRescheduleModalMode("request");
+                                      setReviewingReschedule(request);
+                                    }}
                                   >
-                                    Review & approve
+                                    Confirm
                                   </button>
                                   <button
                                     type="button"
                                     className="btn btn-danger btn-xs"
                                     disabled={rescheduleBusy}
-                                    onClick={() => handleDecideReschedule(request.id, false)}
+                                    onClick={() => {
+                                      setRescheduleModalMode("decline");
+                                      setReviewingReschedule(request);
+                                    }}
                                   >
-                                    Reject
+                                    Decline
                                   </button>
                                 </>
                               ) : (
@@ -693,6 +757,22 @@ export default function TaskDetailPage() {
                         </div>
                       );
                     })}
+                    {rescheduleHistory.slice(0, 3).map((request) => (
+                      <div className="td-record-item" key={`hist-${request.id}`}>
+                        <div>
+                          <strong>
+                            {request.preferred_slot_text
+                              || (request.new_scheduled_at ? displayDate(request.new_scheduled_at, true) : "Reschedule request")}
+                          </strong>
+                          <small>
+                            {request.decided_at ? `Decided ${displayDate(request.decided_at, true)}` : `Created ${displayDate(request.created_at, true)}`}
+                          </small>
+                        </div>
+                        <span className={`badge badge-dot ${request.normalizedStatus === "confirmed" ? "badge-emerald" : "badge-rose"}`}>
+                          {request.normalizedStatus === "confirmed" ? "Confirmed" : "Declined"}
+                        </span>
+                      </div>
+                    ))}
                   </div>
                 </section>
               )}
@@ -865,8 +945,17 @@ export default function TaskDetailPage() {
                   <h2 className="td-section-title" style={{ display: "flex", alignItems: "center", gap: 8 }}>
                     <FileText size={17} style={{ color: "var(--purple)" }} aria-hidden="true" />
                     <span>Reports</span>
+                    <span className="badge badge-purple">{record.reports.length}</span>
                   </h2>
-                  <span className="badge badge-purple">{record.reports.length}</span>
+                  {role === "doctor" && (
+                    <Link
+                      className="btn btn-tint btn-xs"
+                      to={`/dashboard?view=reports&patientId=${encodeURIComponent(id)}`}
+                    >
+                      <Plus size={13} />
+                      <span>Create report</span>
+                    </Link>
+                  )}
                 </div>
                 {record.reports.length ? (
                   <div className="td-record-list">
@@ -993,19 +1082,21 @@ export default function TaskDetailPage() {
       />
 
       <RescheduleModal
-        mode="request"
+        mode={rescheduleModalMode}
         request={reviewingReschedule}
         appointment={reviewingReschedule ? appointmentById.get(reviewingReschedule.appointment_id) : null}
+        patient={record?.patient || null}
         patientName={patientName}
         onClose={() => setReviewingReschedule(null)}
-        onApproveRequest={(requestId, iso) => handleDecideReschedule(requestId, true, iso)}
-        onRejectRequest={(requestId) => handleDecideReschedule(requestId, false)}
+        onApproveRequest={(requestObj, iso, msg) => handleDecideReschedule(requestObj, true, iso, msg)}
+        onRejectRequest={(requestObj, msg) => handleDecideReschedule(requestObj, false, null, msg)}
         submitting={rescheduleBusy}
       />
 
       <RescheduleModal
         mode="appointment"
         appointment={rescheduleAppointmentTarget}
+        patient={record?.patient || null}
         patientName={patientName}
         onClose={() => setRescheduleAppointmentTarget(null)}
         onSaveAppointment={handleSaveAppointmentReschedule}

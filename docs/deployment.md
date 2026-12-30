@@ -6,6 +6,7 @@ DoctorPrime is a Vite + React single-page application (`dist/` build output) bac
 
 1. **Run database migrations** in **Supabase Dashboard → SQL Editor** (project `zuqasielhembpjqotljy`):
    - `supabase/migrations/20261228000000_telegram_join_and_demo.sql`
+   - `supabase/migrations/20261230000000_reschedule_and_realtime_fixes.sql`
    - `supabase/realtime_enable.sql`
 2. **Enable Anonymous Sign-Ins** (required for `/clinic-demo` visitor isolation):
    - **Authentication → Providers → Anonymous Sign-Ins → Enable**

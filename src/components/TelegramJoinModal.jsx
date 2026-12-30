@@ -14,6 +14,7 @@ import toast from "react-hot-toast";
 import {
   buildTelegramJoinLink,
   ensurePatientJoinToken,
+  fetchPatientTelegramState,
   getBotUsername,
   getTelegramStatusInfo,
 } from "../services/telegramService";
@@ -40,14 +41,46 @@ export default function TelegramJoinModal({
   onPatientUpdated,
 }) {
   const [tokenInfo, setTokenInfo] = useState(null);
+  const [liveState, setLiveState] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [checkingStatus, setCheckingStatus] = useState(false);
   const [regenerating, setRegenerating] = useState(false);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
   const qrWrapRef = useRef(null);
   const copyTimerRef = useRef(null);
+  const onPatientUpdatedRef = useRef(onPatientUpdated);
+  onPatientUpdatedRef.current = onPatientUpdated;
 
   const botUsername = getBotUsername();
+
+  const syncLiveStatus = useCallback(async ({ showSpinner = false } = {}) => {
+    if (!patient?.id) return null;
+    if (showSpinner) setCheckingStatus(true);
+    try {
+      const fresh = await fetchPatientTelegramState(patient.id, isDemo);
+      if (fresh) {
+        setLiveState(fresh);
+        const prevInfo = getTelegramStatusInfo(patient);
+        const nextInfo = getTelegramStatusInfo(fresh);
+        const changed = (
+          prevInfo.key !== nextInfo.key
+          || fresh.telegram_chat_id !== patient.telegram_chat_id
+          || fresh.telegram_username !== patient.telegram_username
+          || fresh.telegram_joined_at !== patient.telegram_joined_at
+          || fresh.telegram_stopped_at !== patient.telegram_stopped_at
+        );
+        if (changed) {
+          onPatientUpdatedRef.current?.({ ...patient, ...fresh });
+        }
+      }
+      return fresh;
+    } catch {
+      return null;
+    } finally {
+      if (showSpinner) setCheckingStatus(false);
+    }
+  }, [patient, isDemo]);
 
   const loadToken = useCallback(async ({ force = false } = {}) => {
     if (!patient) return;
@@ -57,29 +90,32 @@ export default function TelegramJoinModal({
     try {
       const result = await ensurePatientJoinToken({ patient, isDemo, force });
       setTokenInfo(result);
-      onPatientUpdated?.({
+      onPatientUpdatedRef.current?.({
         ...patient,
         join_token: result.join_token,
         join_token_expires_at: result.join_token_expires_at,
         telegram_status: result.telegram_status || patient.telegram_status || "not_joined",
       });
       if (force) toast.success("Telegram link regenerated");
+      await syncLiveStatus({ showSpinner: false });
     } catch (err) {
       setError(err.message || "Unable to load Telegram join link.");
     } finally {
       setLoading(false);
       setRegenerating(false);
     }
-  }, [patient, isDemo, onPatientUpdated]);
+  }, [patient, isDemo, syncLiveStatus]);
 
   useEffect(() => {
     if (!patient) {
       setTokenInfo(null);
+      setLiveState(null);
       setError("");
       setCopied(false);
       return undefined;
     }
 
+    setLiveState(null);
     loadToken({ force: false });
 
     function onKeyDown(event) {
@@ -92,14 +128,23 @@ export default function TelegramJoinModal({
     };
   }, [patient?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => {
+    if (!patient?.id) return undefined;
+    const pollId = window.setInterval(() => {
+      syncLiveStatus({ showSpinner: false });
+    }, 3000);
+    return () => window.clearInterval(pollId);
+  }, [patient?.id, syncLiveStatus]);
+
   if (!patient) return null;
 
-  const statusInfo = getTelegramStatusInfo({
+  const mergedPatient = {
     ...patient,
-    telegram_status: tokenInfo?.telegram_status ?? patient.telegram_status,
-  });
-  const activeToken = tokenInfo?.join_token || patient.join_token || "";
-  const activeExpiry = tokenInfo?.join_token_expires_at || patient.join_token_expires_at || null;
+    ...(liveState || {}),
+  };
+  const statusInfo = getTelegramStatusInfo(mergedPatient);
+  const activeToken = tokenInfo?.join_token || mergedPatient.join_token || "";
+  const activeExpiry = tokenInfo?.join_token_expires_at || mergedPatient.join_token_expires_at || null;
   const joinLink = buildTelegramJoinLink(activeToken);
 
   async function handleCopy() {
@@ -176,20 +221,32 @@ export default function TelegramJoinModal({
         <div className="dp-modal-body tg-modal-body">
           <div className="tg-status-row">
             <span>Connection status</span>
-            <span className={`badge badge-dot ${statusInfo.badgeClass}`}>
-              {statusInfo.label}
-            </span>
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <span className={`badge badge-dot ${statusInfo.badgeClass}`}>
+                {statusInfo.label}
+              </span>
+              <button
+                type="button"
+                className="btn btn-secondary btn-xs"
+                onClick={() => syncLiveStatus({ showSpinner: true })}
+                disabled={checkingStatus || loading}
+                title="Refresh Telegram connection status"
+              >
+                <RefreshCw size={12} />
+                <span>{checkingStatus ? "Checking…" : "Refresh"}</span>
+              </button>
+            </div>
           </div>
 
           {statusInfo.key === "joined" && (
             <p className="tg-status-detail">
-              {patient.telegram_username ? `Connected as @${patient.telegram_username.replace(/^@/, "")}` : "Patient connected to Telegram"}
-              {patient.telegram_joined_at ? ` · Joined ${formatDateTime(patient.telegram_joined_at)}` : ""}
+              {mergedPatient.telegram_username ? `Connected as @${mergedPatient.telegram_username.replace(/^@/, "")}` : "Patient connected to Telegram"}
+              {mergedPatient.telegram_joined_at ? ` · Joined ${formatDateTime(mergedPatient.telegram_joined_at)}` : ""}
             </p>
           )}
           {statusInfo.key === "stopped" && (
             <p className="tg-status-detail is-stopped">
-              Patient stopped Telegram reminders{patient.telegram_stopped_at ? ` on ${formatDateTime(patient.telegram_stopped_at)}` : ""}. Share this link if they wish to rejoin.
+              Patient stopped Telegram reminders{mergedPatient.telegram_stopped_at ? ` on ${formatDateTime(mergedPatient.telegram_stopped_at)}` : ""}. Share this link if they wish to rejoin.
             </p>
           )}
 

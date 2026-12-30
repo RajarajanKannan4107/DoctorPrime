@@ -120,15 +120,16 @@ When a patient replies to an appointment reminder on Telegram asking to reschedu
 
 2. **Doctor reviews in DoctorPrime web app**:
    - Pending requests appear in realtime on:
-     - Clinic Overview (`/dashboard`) → **Pending reschedules** card & **What needs attention → Reschedules** tab.
+     - Dedicated **Reschedules** workspace view (`/dashboard?view=reschedules`) with sidebar badge.
+     - Clinic Overview (`/dashboard`) → Reschedule alert banner, **Pending reschedules** card & **What needs attention → Reschedules** tab.
      - Recovery Queue (`/followups`) → **Reschedules** filter.
-     - Patient Record (`/patient/:id`) → **Pending reschedule requests** section.
-   - Clicking **Review & approve** opens a modal showing the current visit time, the patient's Telegram slot text, and a confirmed `datetime-local` picker. Submitting calls `public.decide_reschedule(p_id, p_approve, p_new_time)`.
+     - Patient Record (`/patient/:id`) → **Reschedule requests** section.
+   - Clicking **Confirm** or **Decline** opens a modal showing the current visit time, the patient's Telegram slot text, a confirmed `datetime-local` picker (for Confirm), and an editable **Telegram message to patient**. Submitting calls `public.decide_reschedule(p_id, p_approve, p_new_time)` and queues an immediate notification row in `public.reminders` (`delivery_status = 'pending'`, `scheduled_at = now()`) if one was not already created by the RPC.
    - Doctors can also directly reschedule or cancel any scheduled appointment from **Upcoming appointments** on `/dashboard` or **Appointments** on `/patient/:id` (`appointments.scheduled_at` / `appointments.status`).
 
 3. **Bot notifies the patient on Telegram**:
-   - Subscribe via Supabase Realtime (or poll) on `public.reschedule_requests` (`status` changing from `'pending'` to `'approved'` or `'rejected'`) and `public.appointments` (`scheduled_at` or `status` changes).
-   - Send a Telegram message to `patients.telegram_chat_id` confirming the new `appointments.scheduled_at` (when approved/rescheduled) or explaining the rejection and offering next steps.
+   - Poll or subscribe on `public.reminders` (`delivery_status = 'pending'`, `scheduled_at <= now()`) **and/or** `public.reschedule_requests` (`status` changing from `'pending'` to `'approved'` or `'rejected'`).
+   - Note: When the web app queues the immediate confirmation/decline row in `public.reminders`, sending pending `public.reminders` rows automatically delivers the doctor's exact confirmation or decline message to `patients.telegram_chat_id` (and updates `delivery_status` to `'sent'` / `'delivered'`, preventing duplicates!).
 
 ## 6. Legacy WhatsApp/WAHA Columns (Retained — Do Not Drop Yet)
 

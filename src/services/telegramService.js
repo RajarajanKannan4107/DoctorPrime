@@ -15,14 +15,45 @@ export function buildTelegramJoinLink(joinToken) {
 }
 
 export function getTelegramStatusInfo(patient) {
-  const raw = String(patient?.telegram_status || "not_joined").toLowerCase();
-  if (raw === "joined") {
-    return { key: "joined", label: "Joined", badgeClass: "badge-emerald" };
-  }
+  const raw = String(patient?.telegram_status || "not_joined").trim().toLowerCase();
+  const hasChatId = Boolean(String(patient?.telegram_chat_id || "").trim());
+  const joinedTs = patient?.telegram_joined_at ? new Date(patient.telegram_joined_at).getTime() : 0;
+  const stoppedTs = patient?.telegram_stopped_at ? new Date(patient.telegram_stopped_at).getTime() : 0;
+
+  // If the bot reconnected the patient (newer joined timestamp) or populated chat_id without updating status
   if (raw === "stopped") {
+    if (hasChatId && Number.isFinite(joinedTs) && joinedTs > 0 && (!Number.isFinite(stoppedTs) || joinedTs > stoppedTs)) {
+      return { key: "joined", label: "Joined", badgeClass: "badge-emerald" };
+    }
     return { key: "stopped", label: "Stopped", badgeClass: "badge-rose" };
   }
+
+  if (
+    raw === "joined"
+    || raw === "connected"
+    || raw === "active"
+    || raw === "verified"
+    || hasChatId
+    || (Number.isFinite(joinedTs) && joinedTs > 0)
+  ) {
+    return { key: "joined", label: "Joined", badgeClass: "badge-emerald" };
+  }
+
   return { key: "not_joined", label: "Not joined", badgeClass: "badge-amber" };
+}
+
+export async function fetchPatientTelegramState(patientId, isDemo = false) {
+  if (!patientId) return null;
+  const supabase = requireSupabase();
+  const table = isDemo ? "demo_patients" : "patients";
+  const { data, error } = await supabase
+    .from(table)
+    .select("id, join_token, join_token_expires_at, telegram_chat_id, telegram_username, telegram_status, telegram_joined_at, telegram_stopped_at")
+    .eq("id", patientId)
+    .maybeSingle();
+
+  if (error) throw error;
+  return data;
 }
 
 export function isJoinTokenExpired(expiresAt) {
@@ -51,6 +82,10 @@ export async function ensurePatientJoinToken({ patient, isDemo = false, force = 
       join_token: patient.join_token,
       join_token_expires_at: patient.join_token_expires_at,
       telegram_status: patient.telegram_status || "not_joined",
+      telegram_chat_id: patient.telegram_chat_id ?? null,
+      telegram_username: patient.telegram_username ?? null,
+      telegram_joined_at: patient.telegram_joined_at ?? null,
+      telegram_stopped_at: patient.telegram_stopped_at ?? null,
     };
   }
 

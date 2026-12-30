@@ -17,6 +17,12 @@ export function AuthProvider({ children }) {
       return;
     }
 
+    if (nextSession.user.is_anonymous) {
+      setRole("anonymous");
+      setProfile(null);
+      return;
+    }
+
     const supabase = requireSupabase();
     const userId = nextSession.user.id;
 
@@ -126,7 +132,9 @@ export function AuthProvider({ children }) {
 
   async function createDoctorProfile(fullName, clinicName) {
     const supabase = requireSupabase();
-    if (!session?.user) throw new Error("You must be signed in.");
+    if (!session?.user || session.user.is_anonymous) {
+      throw new Error("Please sign in with your clinic email account first.");
+    }
 
     const { data: staff } = await supabase
       .from("staff")

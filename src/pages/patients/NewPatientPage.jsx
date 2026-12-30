@@ -15,11 +15,13 @@ import { createMedicationSchedule } from "../../services/clinicService";
 function validPhone(value) {
   const digits = value.replace(/\D/g, "");
   if (digits.length === 10) return true;
+  if (digits.length === 11 && digits.startsWith("0")) return true;
   return /^91\d{10}$/.test(digits);
 }
 
 function normalizePhone(value) {
   const digits = value.replace(/\D/g, "");
+  if (digits.length === 11 && digits.startsWith("0")) return `91${digits.slice(1)}`;
   return digits.length === 10 ? `91${digits}` : digits;
 }
 
