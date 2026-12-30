@@ -78,5 +78,30 @@ begin
   ) then
     alter publication supabase_realtime add table public.demo_reminders;
   end if;
+  if exists (
+    select 1 from information_schema.tables
+    where table_schema = 'public' and table_name = 'reports'
+  ) and not exists (
+    select 1
+    from pg_publication_tables
+    where pubname = 'supabase_realtime'
+      and schemaname = 'public'
+      and tablename = 'reports'
+  ) then
+    alter publication supabase_realtime add table public.reports;
+  end if;
+
+  if exists (
+    select 1 from information_schema.tables
+    where table_schema = 'public' and table_name = 'medication_schedules'
+  ) and not exists (
+    select 1
+    from pg_publication_tables
+    where pubname = 'supabase_realtime'
+      and schemaname = 'public'
+      and tablename = 'medication_schedules'
+  ) then
+    alter publication supabase_realtime add table public.medication_schedules;
+  end if;
 end
 $$;

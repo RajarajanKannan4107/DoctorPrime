@@ -14,6 +14,7 @@ export default function LoginPage() {
     signInWithEmailPassword,
     signUpWithEmailPassword,
     createDoctorProfile,
+    signOut,
   } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -42,7 +43,14 @@ export default function LoginPage() {
     try {
       await createDoctorProfile(name, clinic);
     } catch (err) {
-      setFormError(err.message || "Unable to create your doctor profile.");
+      const msg = String(err?.message || "");
+      if (msg.includes("dp_guard") || msg.toLowerCase().includes("row-level security")) {
+        setFormError(
+          "Your Supabase doctors table RLS policy (dp_guard) blocked creating a new doctor profile from this account. Sign in with an authorized doctor/staff account, or update the dp_guard policy in Supabase."
+        );
+      } else {
+        setFormError(msg || "Unable to create your doctor profile.");
+      }
     } finally {
       setSubmitting(false);
     }
@@ -90,37 +98,49 @@ export default function LoginPage() {
 
           {loading ? (
             <p className="form-message" role="status">Checking your account…</p>
-          ) : session && role === "unregistered" ? (
-            <form onSubmit={handleCreateDoctor} noValidate>
-              <div className="nfu-field">
-                <label htmlFor="doctor-name">Full name</label>
-                <input
-                  id="doctor-name"
-                  type="text"
-                  value={fullName}
-                  onChange={(event) => setFullName(event.target.value)}
-                  placeholder="Dr. Name"
-                  required
-                />
-              </div>
-              <div className="nfu-field">
-                <label htmlFor="clinic-name">Clinic name</label>
-                <input
-                  id="clinic-name"
-                  type="text"
-                  value={clinicName}
-                  onChange={(event) => setClinicName(event.target.value)}
-                  placeholder="Clinic name"
-                  required
-                />
-              </div>
-              <button className="submit-button" type="submit" disabled={submitting}>
-                {submitting ? "Creating profile…" : "Create doctor profile"}
+          ) : session && !session.user?.is_anonymous && role === "unregistered" ? (
+            <>
+              <form onSubmit={handleCreateDoctor} noValidate>
+                <div className="nfu-field">
+                  <label htmlFor="doctor-name">Full name</label>
+                  <input
+                    id="doctor-name"
+                    type="text"
+                    value={fullName}
+                    onChange={(event) => setFullName(event.target.value)}
+                    placeholder="Dr. Name"
+                    required
+                  />
+                </div>
+                <div className="nfu-field">
+                  <label htmlFor="clinic-name">Clinic name</label>
+                  <input
+                    id="clinic-name"
+                    type="text"
+                    value={clinicName}
+                    onChange={(event) => setClinicName(event.target.value)}
+                    placeholder="Clinic name"
+                    required
+                  />
+                </div>
+                <button className="submit-button" type="submit" disabled={submitting}>
+                  {submitting ? "Creating profile…" : "Create doctor profile"}
+                </button>
+                {(formError || error) && (
+                  <p className="form-message is-error" role="alert">{formError || error}</p>
+                )}
+              </form>
+              <button
+                className="forgot-link"
+                type="button"
+                onClick={async () => {
+                  setFormError("");
+                  await signOut();
+                }}
+              >
+                Use a different clinic account
               </button>
-              {(formError || error) && (
-                <p className="form-message is-error" role="alert">{formError || error}</p>
-              )}
-            </form>
+            </>
           ) : (
             <>
               <form onSubmit={handleEmailSubmit} noValidate>

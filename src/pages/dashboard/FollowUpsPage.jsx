@@ -8,6 +8,7 @@ import ResolveTaskModal from "../../components/ResolveTaskModal.jsx";
 import { useAuth } from "../../context/AuthContext";
 import {
   decideReschedule,
+  extractRescheduleItems,
   getClinicDoctorId,
   loadClinicData,
   resolveTask,
@@ -25,7 +26,9 @@ function initials(name = "") {
 
 function displayDate(value) {
   if (!value) return "Not scheduled";
-  return new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric" }).format(new Date(value));
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "Not scheduled";
+  return new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric" }).format(d);
 }
 
 function priorityBadgeClass(priority) {
@@ -45,6 +48,7 @@ export default function FollowUpsPage() {
   const [resolvingTask, setResolvingTask] = useState(null);
   const [resolvingBusy, setResolvingBusy] = useState(false);
   const [reviewingReschedule, setReviewingReschedule] = useState(null);
+  const [rescheduleModalMode, setRescheduleModalMode] = useState("request");
   const [rescheduleBusy, setRescheduleBusy] = useState(false);
   const [busyId, setBusyId] = useState("");
 
@@ -58,7 +62,7 @@ export default function FollowUpsPage() {
     try {
       setData(await loadClinicData(doctorId));
     } catch (err) {
-      setError(err.message || "Unable to load follow-ups.");
+      if (!silent) setError(err.message || "Unable to load follow-ups.");
     } finally {
       setLoading(false);
     }
@@ -70,7 +74,17 @@ export default function FollowUpsPage() {
 
   useEffect(() => {
     if (!doctorId) return undefined;
-    return subscribeClinicUpdates(doctorId, () => refresh({ silent: true }));
+    const unsubscribe = subscribeClinicUpdates(doctorId, () => refresh({ silent: true }));
+    const onFocus = () => refresh({ silent: true });
+    window.addEventListener("focus", onFocus);
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === "visible") refresh({ silent: true });
+    }, 15000);
+    return () => {
+      unsubscribe();
+      window.removeEventListener("focus", onFocus);
+      window.clearInterval(interval);
+    };
   }, [doctorId, refresh]);
 
   const patientById = useMemo(
@@ -83,14 +97,29 @@ export default function FollowUpsPage() {
     [data.appointments]
   );
 
-  const openTasks = useMemo(() => data.tasks.filter(isOpenTask), [data.tasks]);
+  const rescheduleItems = useMemo(
+    () => extractRescheduleItems({
+      reschedules: data.reschedules,
+      tasks: data.tasks,
+      reminders: data.reminders,
+      appointments: data.appointments,
+      patients: data.patients,
+    }),
+    [data]
+  );
+
+  const pendingReschedules = rescheduleItems.pending;
+  const rescheduleTaskIds = useMemo(
+    () => new Set(pendingReschedules.filter((r) => r.source === "task").map((r) => r.taskId)),
+    [pendingReschedules]
+  );
+  const openTasks = useMemo(
+    () => data.tasks.filter((task) => isOpenTask(task) && !rescheduleTaskIds.has(task.id)),
+    [data.tasks, rescheduleTaskIds]
+  );
   const failedReminders = useMemo(
     () => data.reminders.filter((reminder) => reminder.delivery_status === "failed"),
     [data.reminders]
-  );
-  const pendingReschedules = useMemo(
-    () => data.reschedules.filter((request) => request.status === "pending"),
-    [data.reschedules]
   );
 
   const allItems = useMemo(() => {
@@ -182,12 +211,33 @@ export default function FollowUpsPage() {
     }
   }
 
-  async function decide(requestId, approve, newTime = null) {
+  async function decide(requestOrId, approve, newTime = null, messageText = "") {
+    const requestObj = typeof requestOrId === "object" ? requestOrId : reviewingReschedule;
+    const requestId = typeof requestOrId === "object" ? requestOrId.id : requestOrId;
+    const patient = requestObj ? patientById.get(requestObj.patient_id) : null;
+    const appointment = requestObj?.appointment_id ? appointmentById.get(requestObj.appointment_id) : null;
     setBusyId(requestId);
     setRescheduleBusy(true);
     try {
-      await decideReschedule(requestId, approve, newTime);
-      toast.success(approve ? "Reschedule approved and appointment updated" : "Reschedule rejected");
+      const outcome = await decideReschedule(requestObj || requestId, approve, newTime, {
+        doctorId,
+        patient,
+        appointment,
+        messageText,
+      });
+      if (approve) {
+        toast.success(
+          outcome?.telegramConnected
+            ? "Reschedule confirmed — Telegram message queued"
+            : "Reschedule confirmed and response saved"
+        );
+      } else {
+        toast.success(
+          outcome?.telegramConnected
+            ? "Reschedule declined — Telegram message queued"
+            : "Reschedule declined and response saved"
+        );
+      }
       setReviewingReschedule(null);
       await refresh({ silent: true });
     } catch (err) {
@@ -204,6 +254,7 @@ export default function FollowUpsPage() {
       title="Follow-ups"
       activeNav="followups"
       unresolvedCount={allItems.length}
+      pendingReschedulesCount={pendingReschedules.length}
     >
       <div className="page-heading">
         <div>
@@ -364,17 +415,23 @@ export default function FollowUpsPage() {
                                   type="button"
                                   className="btn btn-primary btn-xs"
                                   disabled={busyId === item.request.id}
-                                  onClick={() => setReviewingReschedule(item.request)}
+                                  onClick={() => {
+                                    setRescheduleModalMode("request");
+                                    setReviewingReschedule(item.request);
+                                  }}
                                 >
-                                  Review & approve
+                                  Confirm
                                 </button>
                                 <button
                                   type="button"
                                   className="btn btn-danger btn-xs"
                                   disabled={busyId === item.request.id}
-                                  onClick={() => decide(item.request.id, false)}
+                                  onClick={() => {
+                                    setRescheduleModalMode("decline");
+                                    setReviewingReschedule(item.request);
+                                  }}
                                 >
-                                  Reject
+                                  Decline
                                 </button>
                               </>
                             )}
@@ -404,13 +461,14 @@ export default function FollowUpsPage() {
       />
 
       <RescheduleModal
-        mode="request"
+        mode={rescheduleModalMode}
         request={reviewingReschedule}
         appointment={reviewingReschedule ? appointmentById.get(reviewingReschedule.appointment_id) : null}
+        patient={reviewingReschedule ? patientById.get(reviewingReschedule.patient_id) : null}
         patientName={reviewingReschedule ? patientById.get(reviewingReschedule.patient_id)?.full_name : ""}
         onClose={() => setReviewingReschedule(null)}
-        onApproveRequest={(requestId, iso) => decide(requestId, true, iso)}
-        onRejectRequest={(requestId) => decide(requestId, false)}
+        onApproveRequest={(requestObj, iso, msg) => decide(requestObj, true, iso, msg)}
+        onRejectRequest={(requestObj, msg) => decide(requestObj, false, null, msg)}
         submitting={rescheduleBusy}
       />
     </ClinicShell>

@@ -49,7 +49,7 @@ export default function ClinicDemoPage() {
   const [careNote, setCareNote] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState("");
-  const [telegramPatient, setTelegramPatient] = useState(null);
+  const [telegramPatientId, setTelegramPatientId] = useState(null);
 
   const loadVisitorData = useCallback(async (uid, { silent = false } = {}) => {
     if (!uid) return;
@@ -92,7 +92,17 @@ export default function ClinicDemoPage() {
 
   useEffect(() => {
     if (!visitorId) return undefined;
-    return subscribeDemoUpdates(visitorId, () => loadVisitorData(visitorId, { silent: true }));
+    const unsubscribe = subscribeDemoUpdates(visitorId, () => loadVisitorData(visitorId, { silent: true }));
+    const onFocus = () => loadVisitorData(visitorId, { silent: true });
+    window.addEventListener("focus", onFocus);
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === "visible") loadVisitorData(visitorId, { silent: true });
+    }, 15000);
+    return () => {
+      unsubscribe();
+      window.removeEventListener("focus", onFocus);
+      window.clearInterval(interval);
+    };
   }, [visitorId, loadVisitorData]);
 
   async function handleAddPatient(event) {
@@ -121,7 +131,7 @@ export default function ClinicDemoPage() {
       setPhoneNumber("");
       setCareNote("");
       toast.success("Test patient added — scan the Telegram QR to connect");
-      setTelegramPatient(created);
+      setTelegramPatientId(created.id);
     } catch (err) {
       setFormError(err.message || "Unable to save test patient.");
     } finally {
@@ -333,7 +343,7 @@ export default function ClinicDemoPage() {
                             <button
                               type="button"
                               className="btn btn-primary btn-xs"
-                              onClick={() => setTelegramPatient(patient)}
+                              onClick={() => setTelegramPatientId(patient.id)}
                             >
                               <Send size={13} />
                               <span>Telegram link</span>
@@ -439,12 +449,11 @@ export default function ClinicDemoPage() {
       </main>
 
       <TelegramJoinModal
-        patient={telegramPatient}
+        patient={patients.find((p) => p.id === telegramPatientId) || null}
         isDemo
-        onClose={() => setTelegramPatient(null)}
+        onClose={() => setTelegramPatientId(null)}
         onPatientUpdated={(updated) => {
           setPatients((prev) => prev.map((p) => (p.id === updated.id ? { ...p, ...updated } : p)));
-          setTelegramPatient((prev) => (prev && prev.id === updated.id ? { ...prev, ...updated } : prev));
         }}
       />
     </div>

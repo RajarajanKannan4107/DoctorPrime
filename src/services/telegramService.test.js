@@ -23,6 +23,20 @@ describe("telegramService", () => {
       label: "Not joined",
       badgeClass: "badge-amber",
     });
+    expect(getTelegramStatusInfo({ telegram_status: "not_joined", telegram_chat_id: "123456" })).toEqual({
+      key: "joined",
+      label: "Joined",
+      badgeClass: "badge-emerald",
+    });
+    expect(getTelegramStatusInfo({ telegram_status: "connected" }).key).toBe("joined");
+    expect(
+      getTelegramStatusInfo({
+        telegram_status: "stopped",
+        telegram_chat_id: "123456",
+        telegram_stopped_at: "2026-12-28T10:00:00Z",
+        telegram_joined_at: "2026-12-29T10:00:00Z",
+      }).key
+    ).toBe("joined");
     expect(getTelegramStatusInfo(null).label).toBe("Not joined");
   });
 
