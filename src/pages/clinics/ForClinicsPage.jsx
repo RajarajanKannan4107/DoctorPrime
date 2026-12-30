@@ -9,7 +9,7 @@ export default function ForClinicsPage() {
       <header className="dp-home-header">
         <div className="dp-home-container dp-home-nav-inner">
           <Link className="dp-home-brand" to="/" aria-label="DoctorPrime home">
-            <img className="dp-home-brand-mark" src={brandMarkUrl} alt="" />
+            <img className="dp-home-brand-mark" src={brandMarkUrl} alt="" width={36} height={36} />
             <span className="dp-home-brand-text">
               <strong>DoctorPrime</strong>
               <small>Clinic Follow-ups</small>

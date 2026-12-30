@@ -32,7 +32,7 @@ import {
 } from "../utils/reportTemplates";
 
 function formatReadableDate(value) {
-  if (!value) return "—";
+  if (!value) return "-";
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return String(value);
   return new Intl.DateTimeFormat("en-IN", {
@@ -331,7 +331,7 @@ export default function ReportEditor({
     const labRows = (draft.labRows || []).filter((r) => r.parameter?.trim() || r.value?.trim());
     const labHtml = draft.includeLabTable && labRows.length
       ? `<table><thead><tr><th>Parameter</th><th>Result</th><th>Unit</th><th>Ref. Range</th><th>Status</th></tr></thead><tbody>${
-          labRows.map((r) => `<tr><td><strong>${escapeHtml(r.parameter || "—")}</strong></td><td>${escapeHtml(r.value || "—")}</td><td>${escapeHtml(r.unit || "—")}</td><td>${escapeHtml(r.range || "—")}</td><td>${escapeHtml(r.status || "Normal")}</td></tr>`).join("")
+          labRows.map((r) => `<tr><td><strong>${escapeHtml(r.parameter || "-")}</strong></td><td>${escapeHtml(r.value || "-")}</td><td>${escapeHtml(r.unit || "-")}</td><td>${escapeHtml(r.range || "-")}</td><td>${escapeHtml(r.status || "Normal")}</td></tr>`).join("")
         }</tbody></table>`
       : "";
 
@@ -356,7 +356,7 @@ export default function ReportEditor({
     </style></head><body>
       <div class="hdr"><div><h1>${escapeHtml(draft.clinicName)}</h1><p>${escapeHtml(draft.doctorName)}${draft.doctorDesignation ? ` · ${escapeHtml(draft.doctorDesignation)}` : ""}</p></div><div style="text-align:right"><strong>${escapeHtml(draft.reportRef)}</strong><p>${escapeHtml(formatReadableDate(draft.reportDate))}</p></div></div>
       <h2 class="title">${escapeHtml(draft.title)}</h2>
-      <div class="meta"><span><strong>Patient:</strong> ${escapeHtml(draft.patientName || "Unspecified")}</span><span><strong>Phone:</strong> ${escapeHtml(draft.patientPhone || "—")}</span><span><strong>Template:</strong> ${escapeHtml(draft.templateName)}</span></div>
+      <div class="meta"><span><strong>Patient:</strong> ${escapeHtml(draft.patientName || "Unspecified")}</span><span><strong>Phone:</strong> ${escapeHtml(draft.patientPhone || "-")}</span><span><strong>Template:</strong> ${escapeHtml(draft.templateName)}</span></div>
       ${vitalsHtml}${labHtml}${sectionsHtml}
       <div class="sig"><div><small>Electronically signed by</small><br><strong>${escapeHtml(draft.doctorName)}</strong><br><small>${escapeHtml(draft.doctorDesignation)}</small></div><small style="max-width:300px;color:#675e8e">${escapeHtml(draft.footerNote)}</small></div>
     </body></html>`);
@@ -850,7 +850,7 @@ export default function ReportEditor({
                       <small>
                         {selectedPatient
                           ? (tgStatus?.key === "joined"
-                              ? `${selectedPatient.full_name} is Joined on Telegram — a ready notice will be queued.`
+                              ? `${selectedPatient.full_name} is Joined on Telegram; a ready notice will be queued.`
                               : `${selectedPatient.full_name} has Telegram status "${tgStatus?.label}".`)
                           : "Select a patient above to enable Telegram notification."}
                       </small>
@@ -886,7 +886,7 @@ export default function ReportEditor({
                     </div>
                     <div>
                       <span>Phone</span>
-                      <strong>{draft.patientPhone || "—"}</strong>
+                      <strong>{draft.patientPhone || "-"}</strong>
                     </div>
                     <div>
                       <span>Template</span>
@@ -919,10 +919,10 @@ export default function ReportEditor({
                         <tbody>
                           {draft.labRows.map((row) => (
                             <tr key={row.id}>
-                              <td><strong>{row.parameter || "—"}</strong></td>
-                              <td>{row.value || "—"}</td>
-                              <td>{row.unit || "—"}</td>
-                              <td>{row.range || "—"}</td>
+                              <td><strong>{row.parameter || "-"}</strong></td>
+                              <td>{row.value || "-"}</td>
+                              <td>{row.unit || "-"}</td>
+                              <td>{row.range || "-"}</td>
                               <td>
                                 <span className={`badge ${statusPillClass(row.status)}`}>
                                   {row.status || "Normal"}
@@ -940,7 +940,7 @@ export default function ReportEditor({
                       (sec.heading?.trim() || sec.body?.trim()) && (
                         <div className="report-paper-section" key={sec.id}>
                           <h4>{sec.heading || "Section"}</h4>
-                          <p>{sec.body || "—"}</p>
+                          <p>{sec.body || "-"}</p>
                         </div>
                       )
                     ))}

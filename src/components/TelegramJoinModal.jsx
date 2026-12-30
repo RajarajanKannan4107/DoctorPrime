@@ -20,7 +20,7 @@ import {
 } from "../services/telegramService";
 
 function formatDateTime(value) {
-  if (!value) return "—";
+  if (!value) return "Not available";
   return new Intl.DateTimeFormat("en-IN", {
     day: "numeric",
     month: "short",
@@ -49,6 +49,7 @@ export default function TelegramJoinModal({
   const [copied, setCopied] = useState(false);
   const qrWrapRef = useRef(null);
   const copyTimerRef = useRef(null);
+  const previousFocusRef = useRef(null);
   const onPatientUpdatedRef = useRef(onPatientUpdated);
   onPatientUpdatedRef.current = onPatientUpdated;
 
@@ -116,6 +117,7 @@ export default function TelegramJoinModal({
     }
 
     setLiveState(null);
+    previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     loadToken({ force: false });
 
     function onKeyDown(event) {
@@ -125,6 +127,9 @@ export default function TelegramJoinModal({
     return () => {
       window.removeEventListener("keydown", onKeyDown);
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      if (previousFocusRef.current && typeof previousFocusRef.current.focus === "function") {
+        previousFocusRef.current.focus();
+      }
     };
   }, [patient?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 

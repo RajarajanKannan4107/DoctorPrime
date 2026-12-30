@@ -84,7 +84,7 @@ export default function LoginPage() {
     <div className="page-shell">
       <header className="site-header">
         <Link className="brand" to="/" aria-label="DoctorPrime home">
-          <img src={logoUrl} alt="DoctorPrime Automation Systems" />
+          <img src={logoUrl} alt="DoctorPrime Automation Systems" width={196} height={52} />
         </Link>
       </header>
 

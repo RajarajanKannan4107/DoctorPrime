@@ -112,7 +112,7 @@ export default function ClinicShell({
       <aside className={`sidebar${sidebarOpen ? " is-open" : ""}`} id="sidebar">
         <div className="sidebar-head">
           <Link className="brand" to="/dashboard" aria-label="DoctorPrime dashboard">
-            <img className="brand-logo" src={logoUrl} alt="DoctorPrime" />
+            <img className="brand-logo" src={logoUrl} alt="DoctorPrime" width={172} height={46} />
           </Link>
           <button
             type="button"

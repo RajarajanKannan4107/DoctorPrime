@@ -228,13 +228,13 @@ export default function FollowUpsPage() {
       if (approve) {
         toast.success(
           outcome?.telegramConnected
-            ? "Reschedule confirmed — Telegram message queued"
+            ? "Reschedule confirmed. Telegram message queued."
             : "Reschedule confirmed and response saved"
         );
       } else {
         toast.success(
           outcome?.telegramConnected
-            ? "Reschedule declined — Telegram message queued"
+            ? "Reschedule declined. Telegram message queued."
             : "Reschedule declined and response saved"
         );
       }

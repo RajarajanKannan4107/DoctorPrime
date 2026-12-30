@@ -303,13 +303,13 @@ export default function TaskDetailPage() {
       if (approve) {
         toast.success(
           outcome?.telegramConnected
-            ? "Reschedule confirmed — Telegram message queued"
+            ? "Reschedule confirmed. Telegram message queued."
             : "Reschedule confirmed and response saved"
         );
       } else {
         toast.success(
           outcome?.telegramConnected
-            ? "Reschedule declined — Telegram message queued"
+            ? "Reschedule declined. Telegram message queued."
             : "Reschedule declined and response saved"
         );
       }
@@ -680,7 +680,7 @@ export default function TaskDetailPage() {
                                   ? "No reminder created (patient consent is not granted)."
                                   : item.status === "cancelled"
                                     ? "No active reminder (follow-up cancelled)."
-                                    : "No reminder record yet — waiting for database trigger."}
+                                    : "No reminder record yet (waiting for database trigger)."}
                               </span>
                             )}
                           </div>
